@@ -26,22 +26,22 @@ function Dashboard({ theme }) {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className={`p-4 rounded-lg border ${
+            className={`p-5 rounded-lg border card ${
               theme === 'dark'
-                ? 'bg-gray-800/50 border-gray-700'
-                : 'bg-white border-gray-200'
+                ? 'border-[rgba(255,255,255,0.1)]'
+                : 'border-[rgba(0,0,0,0.12)]'
             }`}
           >
             <div className="flex items-center justify-between">
               <div>
-                <p className={`text-sm ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
+                <p className={`text-sm mb-2 ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
                   Total Racks
                 </p>
-                <p className={`text-2xl font-bold mt-1 ${theme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>
+                <p className="text-3xl font-semibold text-[#18a0fb]">
                   {stats.totalRacks}
                 </p>
               </div>
-              <Server className="h-8 w-8 text-cyan-400" />
+              <Server className={`h-10 w-10 ${theme === 'dark' ? 'text-gray-600' : 'text-[#18a0fb]'}`} />
             </div>
           </motion.div>
 
@@ -49,22 +49,22 @@ function Dashboard({ theme }) {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
-            className={`p-4 rounded-lg border ${
+            className={`p-5 rounded-lg border card ${
               theme === 'dark'
-                ? 'bg-gray-800/50 border-gray-700'
-                : 'bg-white border-gray-200'
+                ? 'border-[rgba(255,255,255,0.1)]'
+                : 'border-[rgba(0,0,0,0.12)]'
             }`}
           >
             <div className="flex items-center justify-between">
               <div>
-                <p className={`text-sm ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
+                <p className={`text-sm mb-2 ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
                   Critical
                 </p>
-                <p className="text-2xl font-bold mt-1 text-red-400">
+                <p className="text-3xl font-semibold text-[#f24822]">
                   {stats.criticalRacks}
                 </p>
               </div>
-              <AlertTriangle className="h-8 w-8 text-red-400" />
+              <AlertTriangle className={`h-10 w-10 ${theme === 'dark' ? 'text-gray-600' : 'text-[#f24822]'}`} />
             </div>
           </motion.div>
 
@@ -72,22 +72,22 @@ function Dashboard({ theme }) {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2 }}
-            className={`p-4 rounded-lg border ${
+            className={`p-5 rounded-lg border card ${
               theme === 'dark'
-                ? 'bg-gray-800/50 border-gray-700'
-                : 'bg-white border-gray-200'
+                ? 'border-[rgba(255,255,255,0.1)]'
+                : 'border-[rgba(0,0,0,0.12)]'
             }`}
           >
             <div className="flex items-center justify-between">
               <div>
-                <p className={`text-sm ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
+                <p className={`text-sm mb-2 ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
                   Avg Temperature
                 </p>
-                <p className={`text-2xl font-bold mt-1 ${theme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>
+                <p className="text-3xl font-semibold text-[#18a0fb]">
                   {stats.avgTemp}°C
                 </p>
               </div>
-              <Activity className="h-8 w-8 text-blue-400" />
+              <Activity className={`h-10 w-10 ${theme === 'dark' ? 'text-gray-600' : 'text-[#18a0fb]'}`} />
             </div>
           </motion.div>
 
@@ -95,31 +95,31 @@ function Dashboard({ theme }) {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
-            className={`p-4 rounded-lg border ${
+            className={`p-5 rounded-lg border card ${
               theme === 'dark'
-                ? 'bg-gray-800/50 border-gray-700'
-                : 'bg-white border-gray-200'
+                ? 'border-[rgba(255,255,255,0.1)]'
+                : 'border-[rgba(0,0,0,0.12)]'
             }`}
           >
             <div className="flex items-center justify-between">
               <div>
-                <p className={`text-sm ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
+                <p className={`text-sm mb-2 ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
                   Open Orders
                 </p>
-                <p className={`text-2xl font-bold mt-1 ${theme === 'dark' ? 'text-gray-200' : 'text-gray-800'}`}>
+                <p className="text-3xl font-semibold text-[#0cce6b]">
                   {stats.openOrders}
                 </p>
               </div>
-              <TrendingUp className="h-8 w-8 text-green-400" />
+              <TrendingUp className={`h-10 w-10 ${theme === 'dark' ? 'text-gray-600' : 'text-[#0cce6b]'}`} />
             </div>
           </motion.div>
         </div>
 
         {/* Rack Grid */}
-        <div className={`p-6 rounded-lg border ${
+        <div className={`p-6 rounded-lg border card ${
           theme === 'dark'
-            ? 'bg-gray-800/30 border-gray-700'
-            : 'bg-white/50 border-gray-200'
+            ? 'border-[rgba(255,255,255,0.1)]'
+            : 'border-[rgba(0,0,0,0.12)]'
         }`}>
           <RackGrid theme={theme} highlightedRacks={[]} />
         </div>

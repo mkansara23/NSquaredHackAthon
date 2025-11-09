@@ -9,23 +9,29 @@ function RackCard({ rack, theme, isHighlighted, onClick }) {
     switch (rack.status) {
       case 'critical':
         return {
-          bg: theme === 'dark' ? 'bg-red-500/10' : 'bg-red-50',
-          border: theme === 'dark' ? 'border-red-500/50' : 'border-red-300',
+          bg: 'bg-red-500/20',
+          bgGradient: 'from-red-500/15 to-red-600/10',
+          border: 'border-red-500/60',
           text: 'text-red-400',
+          glow: 'shadow-red-500/30',
           pulse: 'animate-pulse',
         }
       case 'warning':
         return {
-          bg: theme === 'dark' ? 'bg-yellow-500/10' : 'bg-yellow-50',
-          border: theme === 'dark' ? 'border-yellow-500/50' : 'border-yellow-300',
-          text: 'text-yellow-400',
+          bg: 'bg-amber-500/20',
+          bgGradient: 'from-amber-500/15 to-amber-600/10',
+          border: 'border-amber-500/60',
+          text: 'text-amber-400',
+          glow: 'shadow-amber-500/30',
           pulse: 'animate-pulse',
         }
       default:
         return {
-          bg: theme === 'dark' ? 'bg-green-500/10' : 'bg-green-50',
-          border: theme === 'dark' ? 'border-green-500/30' : 'border-green-200',
-          text: 'text-green-400',
+          bg: 'bg-emerald-500/20',
+          bgGradient: 'from-emerald-500/15 to-emerald-600/10',
+          border: 'border-emerald-500/40',
+          text: 'text-emerald-400',
+          glow: 'shadow-emerald-500/20',
           pulse: '',
         }
     }
@@ -46,54 +52,57 @@ function RackCard({ rack, theme, isHighlighted, onClick }) {
       animate={{ 
         opacity: 1, 
         scale: 1,
-        borderColor: isHighlighted 
-          ? (theme === 'dark' ? 'rgba(6, 182, 212, 0.8)' : 'rgba(6, 182, 212, 0.6)')
-          : undefined,
-        boxShadow: isHighlighted
-          ? theme === 'dark'
-            ? '0 0 20px rgba(6, 182, 212, 0.5)'
-            : '0 0 15px rgba(6, 182, 212, 0.3)'
-          : undefined,
       }}
       exit={{ opacity: 0, scale: 0.95 }}
       transition={{ duration: 0.2 }}
-      className={`relative rounded-lg border-2 backdrop-blur-sm cursor-pointer transition-all ${
-        statusColors.bg
-      } ${statusColors.border} ${isHighlighted ? 'ring-2 ring-cyan-400' : ''} ${
-        rack.status !== 'ok' ? statusColors.pulse : ''
+      className={`relative rounded-lg border cursor-pointer transition-all group overflow-hidden ${
+        isHighlighted ? 'ring-2 ring-[#18a0fb]' : ''
       }`}
+      style={{
+        background: theme === 'dark' 
+          ? (rack.status === 'critical' ? '#2d1f1f' : rack.status === 'warning' ? '#2d281f' : '#1f2d1f')
+          : (rack.status === 'critical' ? '#ffe5e5' : rack.status === 'warning' ? '#fff4d9' : '#e5f9f0'),
+        borderColor: rack.status === 'critical' 
+          ? (theme === 'dark' ? 'rgba(242, 72, 34, 0.3)' : 'rgba(242, 72, 34, 0.35)')
+          : rack.status === 'warning'
+          ? (theme === 'dark' ? 'rgba(255, 196, 0, 0.3)' : 'rgba(255, 196, 0, 0.35)')
+          : (theme === 'dark' ? 'rgba(12, 206, 107, 0.3)' : 'rgba(12, 206, 107, 0.35)'),
+        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)'
+      }}
       onClick={handleClick}
-      whileHover={{ scale: 1.02 }}
+      whileHover={{ opacity: 0.9 }}
       whileTap={{ scale: 0.98 }}
     >
       {/* Status Light */}
-      <div className="absolute top-2 right-2">
-        <div className={`w-3 h-3 rounded-full ${statusLight} ${statusColors.pulse}`} />
+      <div className="absolute top-3 right-3">
+        <motion.div 
+          className={`w-4 h-4 rounded-full ${statusLight} ${statusColors.pulse}`}
+        />
       </div>
 
       {/* Main Content */}
       <div className="p-4">
         <div className="flex items-start justify-between mb-3">
           <div>
-            <h3
-              className={`font-semibold text-sm ${
-                theme === 'dark' ? 'text-gray-200' : 'text-gray-800'
-              }`}
-            >
+            <h3 className={`text-base font-semibold mb-1 ${
+              theme === 'dark' ? 'text-white' : 'text-[#0a0a0a]'
+            }`} style={{ fontFamily: 'Inter, sans-serif' }}>
               {rack.id || rack.rackId}
             </h3>
-            <span
-              className={`text-xs capitalize ${
-                theme === 'dark' ? 'text-gray-400' : 'text-gray-600'
-              }`}
-            >
+            <span className={`text-xs capitalize ${
+              rack.status === 'critical' ? 'text-[#f24822]' 
+              : rack.status === 'warning' ? 'text-[#ffc400]' 
+              : 'text-[#0cce6b]'
+            }`} style={{ fontFamily: 'Inter, sans-serif' }}>
               {rack.status}
             </span>
           </div>
           <button
-            className={`p-1 rounded ${
-              theme === 'dark' ? 'hover:bg-gray-800' : 'hover:bg-gray-100'
-            } transition-colors`}
+            className={`p-1 rounded transition-colors ${
+              theme === 'dark' 
+                ? 'hover:bg-[rgba(255,255,255,0.05)]' 
+                : 'hover:bg-[rgba(0,0,0,0.05)]'
+            }`}
             onClick={(e) => {
               e.stopPropagation()
               setIsExpanded(!isExpanded)
@@ -108,22 +117,48 @@ function RackCard({ rack, theme, isHighlighted, onClick }) {
         </div>
 
         {/* Metrics */}
-        <div className="space-y-2">
-          <div className="flex items-center space-x-2 text-xs">
-            <Thermometer className="h-3 w-3 text-red-400" />
-            <span className={theme === 'dark' ? 'text-gray-300' : 'text-gray-700'}>
-              {rack.temp}°C
-            </span>
+        <div className="space-y-2 mt-3">
+          <div className={`flex items-center space-x-2 text-xs px-2 py-1 rounded border ${
+            theme === 'dark' ? 'border-[rgba(255,255,255,0.1)]' : 'border-[rgba(0,0,0,0.1)]'
+          }`} style={{
+            background: theme === 'dark' ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
+          }}>
+            <Thermometer className="h-3.5 w-3.5 text-[#f24822]" />
+            <motion.span 
+              key={rack.temp}
+              initial={{ scale: 1.1, opacity: 0.7 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.3 }}
+              className={theme === 'dark' ? 'text-gray-300' : 'text-[#0a0a0a]'} 
+              style={{ fontFamily: 'Inter, sans-serif' }}
+            >
+              {typeof rack.temp === 'number' ? rack.temp.toFixed(1) : rack.temp}°C
+            </motion.span>
           </div>
-          <div className="flex items-center space-x-2 text-xs">
-            <Zap className="h-3 w-3 text-yellow-400" />
-            <span className={theme === 'dark' ? 'text-gray-300' : 'text-gray-700'}>
-              {rack.power}%
-            </span>
+          <div className={`flex items-center space-x-2 text-xs px-2 py-1 rounded border ${
+            theme === 'dark' ? 'border-[rgba(255,255,255,0.1)]' : 'border-[rgba(0,0,0,0.1)]'
+          }`} style={{
+            background: theme === 'dark' ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
+          }}>
+            <Zap className="h-3.5 w-3.5 text-[#ffc400]" />
+            <motion.span 
+              key={rack.power}
+              initial={{ scale: 1.1, opacity: 0.7 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.3 }}
+              className={theme === 'dark' ? 'text-gray-300' : 'text-[#0a0a0a]'} 
+              style={{ fontFamily: 'Inter, sans-serif' }}
+            >
+              {typeof rack.power === 'number' ? rack.power.toFixed(1) : rack.power}%
+            </motion.span>
           </div>
-          <div className="flex items-center space-x-2 text-xs">
-            <Clock className="h-3 w-3 text-blue-400" />
-            <span className={theme === 'dark' ? 'text-gray-300' : 'text-gray-700'}>
+          <div className={`flex items-center space-x-2 text-xs px-2 py-1 rounded border ${
+            theme === 'dark' ? 'border-[rgba(255,255,255,0.1)]' : 'border-[rgba(0,0,0,0.1)]'
+          }`} style={{
+            background: theme === 'dark' ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
+          }}>
+            <Clock className="h-3.5 w-3.5 text-[#18a0fb]" />
+            <span className={theme === 'dark' ? 'text-gray-300' : 'text-[#0a0a0a]'} style={{ fontFamily: 'Inter, sans-serif' }}>
               {rack.uptime}d uptime
             </span>
           </div>
@@ -137,23 +172,33 @@ function RackCard({ rack, theme, isHighlighted, onClick }) {
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="mt-4 pt-4 border-t border-gray-700/30 overflow-hidden"
+              className={`mt-4 pt-4 border-t overflow-hidden ${
+                theme === 'dark' ? 'border-[rgba(255,255,255,0.1)]' : 'border-[rgba(0,0,0,0.1)]'
+              }`}
             >
               <div className="space-y-2 text-xs">
-                <div className="flex items-center space-x-2">
-                  <Server className="h-3 w-3 text-cyan-400" />
-                  <span className={theme === 'dark' ? 'text-gray-300' : 'text-gray-700'}>
+                <div className={`flex items-center space-x-2 px-2 py-1 rounded border ${
+                  theme === 'dark' ? 'border-[rgba(255,255,255,0.1)]' : 'border-[rgba(0,0,0,0.1)]'
+                }`} style={{
+                  background: theme === 'dark' ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
+                }}>
+                  <Server className="h-3.5 w-3.5 text-[#18a0fb]" />
+                  <span className={theme === 'dark' ? 'text-gray-300' : 'text-[#0a0a0a]'} style={{ fontFamily: 'Inter, sans-serif' }}>
                     {rack.nodes} nodes
                   </span>
                 </div>
-                <div className="flex items-center space-x-2">
-                  <User className="h-3 w-3 text-purple-400" />
-                  <span className={theme === 'dark' ? 'text-gray-300' : 'text-gray-700'}>
+                <div className={`flex items-center space-x-2 px-2 py-1 rounded border ${
+                  theme === 'dark' ? 'border-[rgba(255,255,255,0.1)]' : 'border-[rgba(0,0,0,0.1)]'
+                }`} style={{
+                  background: theme === 'dark' ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)',
+                }}>
+                  <User className="h-3.5 w-3.5 text-[#18a0fb]" />
+                  <span className={theme === 'dark' ? 'text-gray-300' : 'text-[#0a0a0a]'} style={{ fontFamily: 'Inter, sans-serif' }}>
                     {rack.technician || 'Unassigned'}
                   </span>
                 </div>
                 {rack.lastMaintenance && (
-                  <div className="text-xs text-gray-500 mt-2">
+                  <div className={`text-xs mt-2 ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`} style={{ fontFamily: 'Inter, sans-serif' }}>
                     Last maintenance:{' '}
                     {new Date(rack.lastMaintenance).toLocaleDateString()}
                   </div>

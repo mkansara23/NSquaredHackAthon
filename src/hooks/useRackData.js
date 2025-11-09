@@ -41,8 +41,8 @@ export function useRackData() {
     
     // Then try to fetch from API
     fetchRacks()
-    // Auto-refresh every 12 seconds
-    const interval = setInterval(fetchRacks, 12000)
+    // Auto-refresh every 2 seconds for real-time feel
+    const interval = setInterval(fetchRacks, 2000)
     return () => clearInterval(interval)
   }, [])
 

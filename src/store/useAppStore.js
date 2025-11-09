@@ -35,8 +35,13 @@ export const useAppStore = create((set, get) => ({
   // Global View
   selectedDataCenter: null,
   
+  // Voice Mode (OFF by default)
+  voiceMode: false,
+  
   // Actions
   setRoute: (route) => set({ currentRoute: route }),
+  
+  toggleVoiceMode: () => set((state) => ({ voiceMode: !state.voiceMode })),
   
   toggleTheme: () => {
     set((state) => {

@@ -110,13 +110,14 @@ function AIAssistant({ theme }) {
         initial={{ scale: 0 }}
         animate={{ scale: 1 }}
         onClick={toggleAIChat}
-        className={`fixed bottom-6 right-6 w-16 h-16 rounded-full flex items-center justify-center shadow-lg ${
+        className={`fixed bottom-6 right-6 w-16 h-16 rounded-full flex items-center justify-center border-2 z-50 transition-all ${
           theme === 'dark'
-            ? 'bg-gradient-to-br from-cyan-500 to-green-500 text-white'
-            : 'bg-gradient-to-br from-cyan-400 to-green-400 text-white'
-        } hover:scale-110 transition-transform z-50`}
+            ? 'bg-[#2d2d2d] border-[rgba(255,255,255,0.1)] hover:border-[#18a0fb]'
+            : 'bg-white border-[rgba(0,0,0,0.1)] hover:border-[#18a0fb]'
+        }`}
+        style={{ boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)' }}
       >
-        <Bot className="h-8 w-8" />
+        <Bot className="h-8 w-8 text-[#18a0fb]" />
       </motion.button>
     )
   }
@@ -127,31 +128,32 @@ function AIAssistant({ theme }) {
         initial={{ opacity: 0, y: 20, scale: 0.95 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 20, scale: 0.95 }}
-        className={`fixed bottom-6 right-6 w-96 h-[600px] rounded-2xl shadow-2xl flex flex-col ${
+        className={`fixed bottom-6 right-6 w-96 h-[600px] rounded-lg border flex flex-col z-50 ${
           theme === 'dark'
-            ? 'bg-gray-900/95 border border-cyan-500/30'
-            : 'bg-white/95 border border-cyan-200/50'
-        } backdrop-blur-md z-50`}
+            ? 'bg-[#2d2d2d] border-[rgba(255,255,255,0.1)]'
+            : 'bg-white border-[rgba(0,0,0,0.12)]'
+        }`}
+        style={{ boxShadow: '0 4px 16px rgba(0, 0, 0, 0.2)' }}
       >
         {/* Header */}
-        <div
-          className={`flex items-center justify-between p-4 border-b ${
-            theme === 'dark' ? 'border-gray-800' : 'border-gray-200'
-          }`}
-        >
-          <div className="flex items-center space-x-2">
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-500 to-green-500 flex items-center justify-center">
-              <Bot className="h-6 w-6 text-white" />
+        <div className={`flex items-center justify-between p-4 border-b ${
+          theme === 'dark' ? 'border-[rgba(255,255,255,0.1)]' : 'border-[rgba(0,0,0,0.12)]'
+        }`}>
+          <div className="flex items-center space-x-3">
+            <div className="w-10 h-10 rounded-full bg-[#18a0fb] flex items-center justify-center">
+              <Bot className="h-5 w-5 text-white" />
             </div>
             <div>
-              <h3 className="font-semibold text-sm">AI Assistant</h3>
-              <p className="text-xs text-gray-500">Powered by Gemini</p>
+              <h3 className={`text-sm font-semibold ${theme === 'dark' ? 'text-white' : 'text-[#0a0a0a]'}`} style={{ fontFamily: 'Inter, sans-serif' }}>AI Assistant</h3>
+              <p className={`text-xs ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`} style={{ fontFamily: 'Inter, sans-serif' }}>Powered by Gemini</p>
             </div>
           </div>
           <button
             onClick={toggleAIChat}
-            className={`p-2 rounded-lg hover:bg-gray-800 transition-colors ${
-              theme === 'dark' ? 'text-gray-400' : 'text-gray-600'
+            className={`p-2 rounded border transition-all ${
+              theme === 'dark'
+                ? 'border-[rgba(255,255,255,0.1)] text-gray-400 hover:bg-[rgba(255,255,255,0.05)]'
+                : 'border-[rgba(0,0,0,0.12)] text-gray-600 hover:bg-[rgba(0,0,0,0.06)]'
             }`}
           >
             <X className="h-4 w-4" />
@@ -162,26 +164,29 @@ function AIAssistant({ theme }) {
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {aiMessages.length === 0 && (
             <div className="text-center py-8">
-              <p className={`text-sm ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
+              <p className={`text-sm ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`} style={{ fontFamily: 'Inter, sans-serif' }}>
                 Ask me anything about the data center!
               </p>
             </div>
           )}
           {aiMessages.map((msg) => (
-            <div
+            <motion.div
               key={msg.id}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
               className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
             >
               <div
-                className={`max-w-[80%] rounded-lg p-3 ${
+                className={`max-w-[80%] rounded-lg p-3 border ${
                   msg.role === 'user'
                     ? theme === 'dark'
-                      ? 'bg-cyan-500/20 text-cyan-300'
-                      : 'bg-cyan-100 text-cyan-700'
+                      ? 'bg-[rgba(24,160,251,0.15)] border-[rgba(24,160,251,0.3)] text-[#18a0fb]'
+                      : 'bg-[rgba(24,160,251,0.1)] border-[rgba(24,160,251,0.2)] text-[#18a0fb]'
                     : theme === 'dark'
-                    ? 'bg-gray-800 text-gray-200'
-                    : 'bg-gray-100 text-gray-800'
+                    ? 'bg-[rgba(255,255,255,0.05)] border-[rgba(255,255,255,0.1)] text-gray-300'
+                    : 'bg-[rgba(0,0,0,0.03)] border-[rgba(0,0,0,0.12)] text-[#0a0a0a]'
                 }`}
+                style={{ fontFamily: 'Inter, sans-serif' }}
               >
                 {msg.role === 'assistant' ? (
                   <ReactMarkdown
@@ -194,15 +199,19 @@ function AIAssistant({ theme }) {
                   <p className="text-sm">{msg.content}</p>
                 )}
               </div>
-            </div>
+            </motion.div>
           ))}
           {isProcessing && (
             <div className="flex justify-start">
-              <div className="bg-gray-800 rounded-lg p-3">
-                <div className="flex space-x-1">
-                  <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" />
-                  <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }} />
-                  <div className="w-2 h-2 bg-cyan-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }} />
+              <div className={`border rounded-lg p-3 ${
+                theme === 'dark' 
+                  ? 'bg-[rgba(255,255,255,0.05)] border-[rgba(255,255,255,0.1)]' 
+                  : 'bg-[rgba(0,0,0,0.03)] border-[rgba(0,0,0,0.12)]'
+              }`}>
+                <div className="flex space-x-2">
+                  <div className="w-2 h-2 bg-[#18a0fb] rounded-full animate-pulse" />
+                  <div className="w-2 h-2 bg-[#18a0fb] rounded-full animate-pulse" style={{ animationDelay: '0.2s' }} />
+                  <div className="w-2 h-2 bg-[#18a0fb] rounded-full animate-pulse" style={{ animationDelay: '0.4s' }} />
                 </div>
               </div>
             </div>
@@ -211,21 +220,21 @@ function AIAssistant({ theme }) {
         </div>
 
         {/* Input */}
-        <div
-          className={`p-4 border-t ${
-            theme === 'dark' ? 'border-gray-800' : 'border-gray-200'
-          }`}
-        >
+        <div className={`p-4 border-t ${
+          theme === 'dark' ? 'border-[rgba(255,255,255,0.1)]' : 'border-[rgba(0,0,0,0.12)]'
+        }`}>
           <div className="flex items-center space-x-2">
             <button
               onClick={startListening}
               disabled={isListening || isProcessing}
-              className={`p-2 rounded-lg transition-colors ${
+              className={`p-2 rounded border transition-all ${
                 isListening
-                  ? 'bg-red-500/20 text-red-400'
+                  ? theme === 'dark'
+                    ? 'border-[#f24822] text-[#f24822] bg-[rgba(242,72,34,0.1)]'
+                    : 'border-[#f24822] text-[#f24822] bg-[rgba(242,72,34,0.1)]'
                   : theme === 'dark'
-                  ? 'hover:bg-gray-800 text-gray-400'
-                  : 'hover:bg-gray-100 text-gray-600'
+                  ? 'border-[rgba(255,255,255,0.1)] text-[#18a0fb] hover:bg-[rgba(255,255,255,0.05)]'
+                  : 'border-[rgba(0,0,0,0.12)] text-[#18a0fb] hover:bg-[rgba(0,0,0,0.06)]'
               }`}
             >
               <Mic className="h-4 w-4" />
@@ -237,21 +246,24 @@ function AIAssistant({ theme }) {
               onKeyPress={(e) => e.key === 'Enter' && handleSend()}
               placeholder="Type or speak a command..."
               disabled={isProcessing}
-              className={`flex-1 px-3 py-2 rounded-lg text-sm outline-none ${
+              className={`flex-1 px-3 py-2 rounded text-sm outline-none border transition-all ${
                 theme === 'dark'
-                  ? 'bg-gray-800 text-gray-200 placeholder-gray-500'
-                  : 'bg-gray-100 text-gray-800 placeholder-gray-400'
+                  ? 'bg-[rgba(255,255,255,0.05)] border-[rgba(255,255,255,0.1)] text-gray-300 placeholder-gray-500 focus:border-[#18a0fb]'
+                  : 'bg-[rgba(0,0,0,0.03)] border-[rgba(0,0,0,0.12)] text-[#0a0a0a] placeholder-gray-500 focus:border-[#18a0fb]'
               }`}
+              style={{ fontFamily: 'Inter, sans-serif' }}
             />
             <button
               onClick={() => handleSend()}
               disabled={!input.trim() || isProcessing}
-              className={`p-2 rounded-lg transition-colors ${
+              className={`p-2 rounded border transition-all ${
                 input.trim() && !isProcessing
                   ? theme === 'dark'
-                    ? 'bg-cyan-500/20 text-cyan-400 hover:bg-cyan-500/30'
-                    : 'bg-cyan-100 text-cyan-600 hover:bg-cyan-200'
-                  : 'opacity-50 cursor-not-allowed'
+                    ? 'border-[#18a0fb] text-[#18a0fb] hover:bg-[rgba(24,160,251,0.1)]'
+                    : 'border-[#18a0fb] text-[#18a0fb] hover:bg-[rgba(24,160,251,0.1)]'
+                  : theme === 'dark'
+                  ? 'border-[rgba(255,255,255,0.1)] text-gray-500 opacity-50 cursor-not-allowed'
+                  : 'border-[rgba(0,0,0,0.12)] text-gray-500 opacity-50 cursor-not-allowed'
               }`}
             >
               <Send className="h-4 w-4" />

@@ -1,245 +1,490 @@
-# Command Center GPT
+# NMC² OpsMind
 
-A lightweight, voice-enabled AI companion web app for data center technicians at Northmark Compute & Cloud.
+**AI-Powered Datacenter Co-Pilot for Technicians**
 
-![Command Center GPT](https://img.shields.io/badge/Status-Operational-06b6d4?style=for-the-badge)
+Built for NVIDIA's HackUTD Challenge - An intelligent agent system that uses multi-step reasoning to plan and execute datacenter operations like power checks, maintenance tasks, and environmental monitoring.
+
+![NMC² OpsMind](https://img.shields.io/badge/Status-Operational-18a0fb?style=for-the-badge)
+![NVIDIA HackUTD](https://img.shields.io/badge/NVIDIA-HackUTD-76b900?style=for-the-badge)
 
 ## 🎯 Overview
 
-Command Center GPT is a minimalist, futuristic interface where technicians can interact with an AI assistant using natural language commands—either by voice or text. The app features a central glowing AI Companion Orb that responds to commands in real-time.
+NMC² OpsMind is a web application that simulates an intelligent AI agent capable of:
 
-## ✨ Features
+1. **Parsing technician commands** (typed or spoken)
+2. **Planning multi-step actions** with reasoning chains
+3. **Calling internal/external APIs** to execute operations
+4. **Displaying results** on a live dashboard with real-time visualizations
 
-### Core Functionality
+The system demonstrates reasoning beyond a single prompt, multi-step workflow orchestration, and integration with external APIs and tools.
 
-- **Voice Commands**: Real-time speech-to-text using Web Speech API
-- **Text Input**: Type commands as backup
-- **AI Companion Orb**: Central glowing orb that pulses when listening/processing
-- **Intent Parsing**: Understands commands like:
-  - "Show overheating servers in Rack 12"
-  - "Log a maintenance ticket for Node 8B"
-  - "Summarize the last shift's work orders"
-- **Result Cards**: Visual feedback with animated result cards
-- **Conversation History**: Last 3 interactions displayed
-- **Light/Dark Mode**: Toggle between themes
+## ✨ Core Features
 
-### Design
+### AI Reasoning & Workflow Orchestration
 
-- Minimalist single-page layout
-- Smooth animations (Framer Motion)
-- Glassmorphism UI elements
-- Ambient background grid animation
-- Neon cyan/green accent colors
-- Responsive and lightweight (<50MB memory target)
+- **Multi-step reasoning**: Agent breaks down complex commands into sequential steps
+- **Workflow visualization**: Real-time display of reasoning chain and execution steps
+- **API integration**: Calls to sensors, tickets, alerts, and logs endpoints
+- **Error handling**: Graceful error recovery and reporting
+
+### Dashboard Components
+
+- **Sensor Metrics Panel**: Real-time temperature, power, humidity, and voltage monitoring with trend charts
+- **Work Orders & Tickets Panel**: Create, view, and manage maintenance tickets
+- **System Logs Panel**: Filterable log viewer with severity levels
+- **AI Command Console**: Interactive chat interface with reasoning visualization
+
+### Voice & Text Commands
+
+- **Voice recognition**: Web Speech API for hands-free operation
+- **Natural language processing**: Understands commands like:
+  - "Check power draw in Zone C"
+  - "Monitor temperature"
+  - "Create ticket for Rack 5 about fan issue"
+  - "Generate shift summary"
+
+## 🏗️ Architecture
+
+### Reasoning Architecture
+
+The system uses a **multi-agent simulation** approach:
+
+1. **Intent Parser**: Analyzes user commands and determines intent
+2. **Sensor Analyst**: Fetches and evaluates sensor data against thresholds
+3. **Maintenance Planner**: Creates and manages work tickets
+4. **Ops Reporter**: Generates summaries and visualizations
+
+### Workflow Example
+
+**User Command**: "Check power draw in Zone C and open a maintenance ticket if it's too high."
+
+**Agent Process**:
+
+1. **Step 1**: Fetch sensor data for Zone C
+2. **Step 2**: Evaluate if power draw exceeds threshold (70%)
+3. **Step 3**: If yes → Create maintenance ticket
+4. **Step 4**: Create alert notification
+5. **Result**: Human-readable summary with ticket ID
+
+### Technology Stack
+
+**Frontend**:
+
+- React 18 + Vite
+- Tailwind CSS (Figma-like design system)
+- Framer Motion (animations)
+- Chart.js (data visualizations)
+- Web Speech API (voice commands)
+
+**Backend**:
+
+- Node.js + Express
+- Simulated sensor data with live updates
+- RESTful API endpoints
+- Multi-step workflow orchestration
+
+**AI Agent**:
+
+- Custom reasoning engine (`server/agents/opsmindAgent.js`)
+- Async/await pattern for sequential execution
+- Error handling and rollback capabilities
 
 ## 🚀 Quick Start
+
+### Prerequisites
+
+- Node.js 18+ and npm
+- Modern browser with Web Speech API support (Chrome/Edge recommended)
 
 ### Installation
 
 ```bash
+# Install dependencies
 npm install
 ```
 
-### Development
+### Running the Application
+
+**Option 1: Run both frontend and backend separately**
 
 ```bash
-# Start frontend
-npm run dev
-
-# Start backend API (optional, in another terminal)
+# Terminal 1: Start backend server
 npm run server
+
+# Terminal 2: Start frontend dev server
+npm run dev
 ```
 
-Open `http://localhost:5173` in your browser.
+**Option 2: Use the concurrent script (if available)**
 
-## 🎮 Usage
-
-### Voice Commands
-
-1. Click the AI Companion Orb to start listening
-2. Speak your command (e.g., "Show overheating servers in Rack 12")
-3. The orb will glow and show "Listening..." status
-4. Results appear as animated cards
-
-### Text Commands
-
-1. Type your command in the input field
-2. Press Enter or click Send
-3. Results appear below
-
-### Example Commands
-
-- `"Show overheating servers in Rack 12"`
-- `"Create a maintenance ticket for Rack 05 fan issue"`
-- `"Log a ticket for Node 8B"`
-- `"Summarize the last shift's work orders"`
-- `"What's the status of Rack 10?"`
-
-## 🏗️ Architecture
-
-### Frontend
-
-- **React 18** - UI framework
-- **Vite** - Build tool
-- **TailwindCSS** - Styling
-- **Framer Motion** - Animations
-- **Lucide React** - Icons
-- **Web Speech API** - Voice recognition
-
-### Backend
-
-- **Express.js** - API server
-- **Mock intent parsing** - Command understanding
-- **JSON responses** - Lightweight data
-
-### Project Structure
-
-```
-command-center-gpt/
-├── src/
-│   ├── components/
-│   │   ├── Header.jsx              # Top bar with logo and theme toggle
-│   │   ├── AICompanionOrb.jsx     # Central glowing orb
-│   │   ├── CommandInput.jsx       # Text input field
-│   │   ├── ResultCards.jsx       # Animated result cards
-│   │   └── ConversationHistory.jsx # Chat history
-│   ├── hooks/
-│   │   └── useTheme.js            # Theme management
-│   ├── utils/
-│   │   └── commandParser.js      # Intent parsing logic
-│   ├── App.jsx                    # Main app component
-│   └── index.css                  # Global styles
-├── server/
-│   └── index.js                   # Express API server
-└── package.json
+```bash
+npm run dev:all
 ```
 
-## 🎨 Design System
+The application will be available at:
 
-### Colors
+- **Frontend**: http://localhost:5173
+- **Backend API**: http://localhost:3001
 
-- **Neon Cyan**: `#06b6d4` - Primary accent
-- **Neon Green**: `#22c55e` - Success/processing
-- **Dark Background**: `#0f1419`
-- **Light Background**: `#f5f7fa`
+## 📡 API Endpoints
 
-### Typography
+### Sensor Endpoints
 
-- **Font**: Inter (Google Fonts)
-- **Sizes**: Responsive, optimized for readability
+#### `GET /api/sensors`
 
-### Animations
+Get current sensor readings (temperature, power, humidity, voltage).
 
-- Smooth fade in/out
-- Slide up for results
-- Pulse/glow for orb states
-- Grid background animation
+**Query Parameters**:
 
-## 🔧 Configuration
+- `zone` (optional): Filter by zone (e.g., "Zone C")
+- `rack` (optional): Filter by rack ID
+- `type` (optional): Filter by sensor type (temperature, power, humidity, voltage)
 
-### Voice Recognition
+**Response**:
 
-The app uses the browser's Web Speech API. Works best in:
+```json
+[
+  {
+    "rackId": "Rack 1",
+    "zone": "Zone A",
+    "temperature": 72,
+    "power": 65,
+    "humidity": 48,
+    "voltage": 208.5,
+    "timestamp": "2024-01-15T10:30:00.000Z"
+  }
+]
+```
 
-- Chrome/Edge (best support)
-- Safari (limited)
-- Firefox (not supported)
+#### `GET /api/sensors/history`
 
-### Theme
+Get historical sensor data.
 
-Theme preference is saved in localStorage and persists across sessions.
+**Query Parameters**:
 
-## 📝 API Endpoints
+- `type` (required): Sensor type (temperature, power, humidity, voltage)
+- `limit` (optional): Number of records (default: 50)
 
-### POST `/api/command`
+### Ticket Endpoints
 
-Process a natural language command.
+#### `GET /api/tickets`
 
-**Request:**
+Get all work tickets.
+
+**Query Parameters**:
+
+- `status` (optional): Filter by status (open, in-progress, completed)
+
+#### `POST /api/tickets`
+
+Create a new work ticket.
+
+**Request Body**:
 
 ```json
 {
-  "command": "Show overheating servers in Rack 12"
+  "target": "Rack 5",
+  "issue": "Fan malfunction",
+  "priority": "high",
+  "description": "Fan not spinning, temperature rising"
 }
 ```
 
-**Response:**
+#### `PATCH /api/tickets/:id`
+
+Update ticket status.
+
+**Request Body**:
 
 ```json
 {
-  "action": "overheating",
-  "message": "Found overheating servers in Rack 12...",
+  "status": "in-progress",
+  "notes": "Technician assigned"
+}
+```
+
+### Alert Endpoints
+
+#### `GET /api/alerts`
+
+Get system alerts.
+
+**Query Parameters**:
+
+- `severity` (optional): Filter by severity (info, warning, critical)
+- `limit` (optional): Number of records (default: 50)
+
+#### `POST /api/alerts`
+
+Create a new alert.
+
+**Request Body**:
+
+```json
+{
+  "message": "High power draw detected",
+  "severity": "warning",
+  "source": "opsmind-agent",
   "data": {
-    "title": "⚠️ Overheating Detected",
-    "status": "Rack 12 - Critical",
-    "message": "Temperature exceeds safe operating limits...",
-    "racks": ["Rack 12"]
+    "rackId": "Rack 5",
+    "power": 75
   }
 }
 ```
 
-### GET `/api/work-orders`
+### Log Endpoints
 
-Get all work orders.
+#### `GET /api/logs`
 
-## 🎯 Intent Parsing
+Get system logs.
 
-The app recognizes these command patterns:
+**Query Parameters**:
 
-1. **Overheating Detection**
+- `level` (optional): Filter by log level (info, warning, critical, error)
+- `limit` (optional): Number of records (default: 100)
 
-   - Keywords: "overheat", "overheating"
-   - Extracts rack number from command
-   - Returns critical temperature alert
+### AI Agent Endpoint
 
-2. **Create Ticket**
+#### `POST /api/agent/execute`
 
-   - Keywords: "ticket", "log", "create", "maintenance"
-   - Extracts target (rack/node) and issue type
-   - Generates ticket ID
+Execute a multi-step AI workflow.
 
-3. **Summary**
+**Request Body**:
 
-   - Keywords: "summary", "summarize", "shift"
-   - Returns shift statistics
+```json
+{
+  "command": "Check power draw in Zone C and create a ticket if it's too high"
+}
+```
 
-4. **Rack Status**
-   - Keywords: "rack", "status", "show"
-   - Returns rack metrics
+**Response**:
+
+```json
+{
+  "command": "Check power draw in Zone C...",
+  "steps": [
+    {
+      "step": 1,
+      "name": "Fetch Sensor Data",
+      "status": "completed",
+      "details": "Fetching power draw data for Zone C",
+      "result": "Retrieved 5 sensor readings",
+      "data": [...]
+    },
+    {
+      "step": 2,
+      "name": "Evaluate Threshold",
+      "status": "completed",
+      "details": "Checking if power draw exceeds 70% threshold",
+      "result": "Found 2 sensors exceeding threshold",
+      "data": { "threshold": 70, "highPowerCount": 2 }
+    },
+    {
+      "step": 3,
+      "name": "Create Maintenance Ticket",
+      "status": "completed",
+      "details": "Creating work order for high power draw",
+      "result": "Ticket #101 created for Rack 3",
+      "data": { "id": 101, "target": "Rack 3", ... }
+    }
+  ],
+  "reasoning": [
+    {
+      "step": 1,
+      "agent": "Intent Parser",
+      "action": "parse_command",
+      "reasoning": "Analyzing command: 'Check power draw...'",
+      "result": "Command parsed successfully"
+    },
+    {
+      "step": 2,
+      "agent": "Sensor Analyst",
+      "action": "fetch_sensors",
+      "reasoning": "Retrieved power data from 5 sensors",
+      "result": [...]
+    }
+  ],
+  "result": {
+    "success": true,
+    "message": "Power draw check completed. Found 2 sensor(s) exceeding threshold. Ticket #101 created for Rack 3.",
+    "summary": {
+      "sensorsChecked": 5,
+      "sensorsAboveThreshold": 2,
+      "ticketCreated": 101,
+      "highestPower": 75
+    }
+  },
+  "timestamp": "2024-01-15T10:30:00.000Z"
+}
+```
+
+## 🎮 Usage Examples
+
+### Example 1: Power Monitoring Workflow
+
+**Command**: "Check power draw in Zone C"
+
+**Agent Execution**:
+
+1. Fetches all sensors in Zone C
+2. Evaluates power readings against 70% threshold
+3. Creates ticket if threshold exceeded
+4. Generates alert notification
+5. Returns summary with statistics
+
+### Example 2: Temperature Monitoring
+
+**Command**: "Monitor temperature"
+
+**Agent Execution**:
+
+1. Fetches temperature data from all sensors
+2. Calculates averages and identifies anomalies
+3. Creates alerts for critical temperatures
+4. Returns environmental summary
+
+### Example 3: Ticket Creation
+
+**Command**: "Create ticket for Rack 5 about fan issue"
+
+**Agent Execution**:
+
+1. Parses rack number and issue type
+2. Creates work ticket with appropriate priority
+3. Logs action in system logs
+4. Returns ticket confirmation
+
+### Example 4: Shift Summary
+
+**Command**: "Generate shift summary"
+
+**Agent Execution**:
+
+1. Collects all tickets, alerts, and sensor data
+2. Calculates statistics (open tickets, critical alerts, averages)
+3. Generates human-readable summary
+4. Returns comprehensive report
+
+## 📁 Project Structure
+
+```
+NSquaredHackAthon/
+├── server/
+│   ├── index.js                 # Express API server
+│   └── agents/
+│       └── opsmindAgent.js      # AI reasoning engine
+├── src/
+│   ├── components/
+│   │   ├── SensorMetrics.jsx    # Sensor monitoring panel
+│   │   ├── TicketsPanel.jsx    # Work orders management
+│   │   ├── SystemLogs.jsx      # Log viewer
+│   │   ├── AICommandConsole.jsx # AI chat interface
+│   │   ├── Header.jsx          # App header
+│   │   ├── Navigation.jsx      # Sidebar navigation
+│   │   └── ...
+│   ├── pages/
+│   │   ├── OpsMind.jsx         # Main OpsMind dashboard
+│   │   ├── Dashboard.jsx       # Legacy dashboard
+│   │   └── ...
+│   ├── hooks/
+│   │   └── useRackData.js      # Rack data hook
+│   ├── store/
+│   │   └── useAppStore.js      # Zustand state management
+│   ├── utils/
+│   │   └── geminiAI.js         # Gemini AI integration (optional)
+│   └── App.jsx                 # Main app component
+├── package.json
+└── README.md
+```
+
+## 🔧 Configuration
+
+### Sensor Thresholds
+
+Default thresholds (configurable in `opsmindAgent.js`):
+
+- **Power Draw**: 70%
+- **Temperature**: 80°C
+- **Humidity**: 55%
+- **Voltage**: 207-209V range
+
+### Agent Configuration
+
+The AI agent can be extended with additional workflows by modifying `server/agents/opsmindAgent.js`. Add new command patterns in the `executeWorkflow` function.
+
+## 🎨 Design System
+
+The application uses a **Figma-inspired design system**:
+
+- **Colors**: Minimal palette with Figma blue (#18a0fb) as primary
+- **Typography**: Inter font family
+- **Shadows**: Subtle box-shadows for depth
+- **Borders**: Clean 1px borders with low opacity
+- **Spacing**: Consistent 4px/8px grid system
+
+## 🧪 Testing Workflows
+
+### Test Power Check Workflow
+
+1. Open AI Command Console
+2. Type: "Check power draw in Zone C"
+3. Observe reasoning chain visualization
+4. Verify ticket creation if threshold exceeded
+
+### Test Temperature Monitoring
+
+1. Navigate to Sensor Metrics tab
+2. Observe real-time temperature charts
+3. Use AI command: "Monitor temperature"
+4. Check alerts panel for critical temperatures
+
+### Test Ticket Management
+
+1. Navigate to Work Orders tab
+2. Click "+" to create new ticket
+3. Fill in target, issue, and priority
+4. Update ticket status through workflow
 
 ## 🚀 Production Build
 
 ```bash
+# Build frontend
 npm run build
+
+# Preview production build
 npm run preview
 ```
 
-## 💡 Tips
+## 📝 Development Notes
 
-- Speak clearly for best voice recognition
-- Commands work with partial phrases (e.g., "Rack 12" instead of "Show me Rack 12")
-- Results auto-dismiss after new commands
-- Maximum 3 result cards visible at once
-- Conversation history shows last 3 messages
+### Adding New Workflows
 
-## 🎨 Customization
+1. Edit `server/agents/opsmindAgent.js`
+2. Add new command pattern in `executeWorkflow`
+3. Define workflow steps
+4. Add API calls as needed
+5. Return structured result with steps and reasoning
 
-### Adding New Commands
+### Extending API Endpoints
 
-Edit `src/utils/commandParser.js` to add new intent patterns.
+1. Add new endpoint in `server/index.js`
+2. Update frontend components to consume new endpoint
+3. Add to AI agent if needed for workflows
 
-### Styling
+## 🎯 HackUTD Challenge Alignment
 
-Modify `src/index.css` and Tailwind classes for theme customization.
+This project demonstrates:
 
-### Animations
-
-Adjust Framer Motion props in components for different animation styles.
+✅ **Reasoning beyond a single prompt**: Multi-step workflow planning  
+✅ **Multi-step workflow orchestration**: Sequential API calls with error handling  
+✅ **Integration with external APIs**: Sensor, ticket, alert, and log endpoints  
+✅ **Real-world utility**: Practical datacenter operations management  
+✅ **Clear impact**: Reduces manual work, improves response time
 
 ## 📄 License
 
-Built for Northmark Compute & Cloud - NSquared Hackathon.
+Built for NVIDIA's HackUTD Challenge - NSquared Hackathon.
 
 ---
 
-**Command Center GPT** - _Your trusted AI companion for data center management._ 🚀
+**NMC² OpsMind** - _Intelligent datacenter operations, powered by AI reasoning._ 🚀
