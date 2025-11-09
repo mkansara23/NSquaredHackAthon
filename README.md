@@ -1,490 +1,351 @@
-# NMC² OpsMind
+# DataDash - AI-Powered Datacenter Operations Platform
 
-**AI-Powered Datacenter Co-Pilot for Technicians**
+**Built for NVIDIA x NMC² HackUTD Challenge**
 
-Built for NVIDIA's HackUTD Challenge - An intelligent agent system that uses multi-step reasoning to plan and execute datacenter operations like power checks, maintenance tasks, and environmental monitoring.
+DataDash is an intelligent, AI-driven datacenter operations platform that demonstrates multi-step reasoning, workflow orchestration, API integration, and voice-enabled interaction. It helps datacenter technicians monitor, diagnose, and manage racks efficiently with predictive analytics and automated work order management.
 
-![NMC² OpsMind](https://img.shields.io/badge/Status-Operational-18a0fb?style=for-the-badge)
-![NVIDIA HackUTD](https://img.shields.io/badge/NVIDIA-HackUTD-76b900?style=for-the-badge)
+## 🎯 Project Vision
 
-## 🎯 Overview
+DataDash doesn't just _report_ metrics — it _understands_ them, _predicts_ problems, and _acts_ intelligently. The platform showcases:
 
-NMC² OpsMind is a web application that simulates an intelligent AI agent capable of:
+1. **Reasoning beyond a single prompt** - Multi-agent AI system with shared context
+2. **Workflow orchestration** - Automated work order creation and technician assignment
+3. **API integration** - Real system data + weather API for realistic simulations
+4. **Real-world practicality** - Predictive failure modeling, sustainability metrics, multi-site support
 
-1. **Parsing technician commands** (typed or spoken)
-2. **Planning multi-step actions** with reasoning chains
-3. **Calling internal/external APIs** to execute operations
-4. **Displaying results** on a live dashboard with real-time visualizations
+## ✨ Key Features
 
-The system demonstrates reasoning beyond a single prompt, multi-step workflow orchestration, and integration with external APIs and tools.
+### 🤖 Multi-Agent AI System (OpsGPT)
 
-## ✨ Core Features
+Three cooperating AI sub-agents work together:
 
-### AI Reasoning & Workflow Orchestration
+- **Sensor Analyst**: Monitors `/api/racks`, detects anomalies, flags issues
+- **Maintenance Planner**: Creates/updates work orders, assigns technicians, tracks resolution
+- **Ops Reporter**: Summarizes datacenter health, recent incidents, AI actions
 
-- **Multi-step reasoning**: Agent breaks down complex commands into sequential steps
-- **Workflow visualization**: Real-time display of reasoning chain and execution steps
-- **API integration**: Calls to sensors, tickets, alerts, and logs endpoints
-- **Error handling**: Graceful error recovery and reporting
+All agents share context and orchestrate responses automatically every 10 seconds.
 
-### Dashboard Components
+### 🔮 Predictive Failure Modeling
 
-- **Sensor Metrics Panel**: Real-time temperature, power, humidity, and voltage monitoring with trend charts
-- **Work Orders & Tickets Panel**: Create, view, and manage maintenance tickets
-- **System Logs Panel**: Filterable log viewer with severity levels
-- **AI Command Console**: Interactive chat interface with reasoning visualization
+- Uses rolling averages and trend analysis to predict when racks might become critical
+- Generates proactive alerts: _"Rack 9 trending toward overheating in ~20 minutes"_
+- Confidence scores and time-to-failure predictions
+- Based on temperature, power, and load trends
 
-### Voice & Text Commands
+### 👥 Technician Digital Twin
 
-- **Voice recognition**: Web Speech API for hands-free operation
-- **Natural language processing**: Understands commands like:
-  - "Check power draw in Zone C"
-  - "Monitor temperature"
-  - "Create ticket for Rack 5 about fan issue"
-  - "Generate shift summary"
+- Simulated technician profiles with:
+  - Specialization (Cooling Systems, Power & Electrical, General Maintenance)
+  - Certification level (Expert, Senior)
+  - Shift hours, fatigue level, active work orders
+- **Automatic assignment**: Work orders are intelligently assigned based on:
+  - Skill match (specialization)
+  - Current workload
+  - Certification level
+  - Fatigue level
+
+### 📊 Sustainability Dashboard
+
+Real-time environmental metrics:
+
+- **PUE** (Power Usage Effectiveness) - Lower is better (ideal: 1.0)
+- **Carbon Intensity** - kg CO₂ per kWh
+- **Water Usage** - Liters per hour
+- **Energy Cost** - $ per hour
+- **Average Uptime** - Days of operation
+
+### 🌍 Multi-Site Command Center
+
+Monitor 4 datacenter locations:
+
+- **Dallas** (USA)
+- **Singapore** (Asia)
+- **Frankfurt** (Europe)
+- **Tokyo** (Japan)
+
+Each site has its own rack dataset and health state. Switch between sites to view site-specific metrics.
+
+### 🎤 Voice Mode (Toggle ON/OFF)
+
+- Voice disabled by default
+- When enabled:
+  - **STT** (Speech-to-Text) via Web Speech API
+  - **TTS** (Text-to-Speech) for AI responses
+  - Responds verbally only to user queries (not system events)
+
+### 📈 Real-Time Data Feeds
+
+- **System Information**: Real CPU temperature, CPU load, memory usage via `systeminformation` library
+- **Weather API**: Ambient temperature from Open-Meteo API
+- **Blended Calculation**: `rackTemp = cpuTemp + (ambientTemp - 25) * 0.3`
+- Updates every 3 seconds for real-time feel
+
+### 🚨 Smart Alert System
+
+- **Red Halo Border**: Elegant glowing border around entire app when critical racks detected
+- Only shows for unacknowledged critical racks
+- Automatically removes when work orders are resolved
+- No intrusive popups or beeps
+
+### 🧠 OpsGPT Memory & Reasoning
+
+- Stores context of recent events
+- Answers conversational questions:
+  - _"What's our current risk level?"_
+  - _"Which technician is busiest today?"_
+  - _"How efficient is the Singapore site this week?"_
+- Synthesizes data + reasoning into human-like responses
+
+### 📋 Incident Playback
+
+- Replay how critical events unfolded:
+  - When alert triggered
+  - What OpsGPT analyzed
+  - Which technician was assigned
+  - How issue was resolved
+- Timeline-based visualization
 
 ## 🏗️ Architecture
 
-### Reasoning Architecture
+### Backend (Node.js + Express)
 
-The system uses a **multi-agent simulation** approach:
+```
+server/
+├── index.js              # Main Express server with WebSocket
+├── agents/
+│   ├── opsGPT.js         # Main AI assistant with memory
+│   └── multiAgentSystem.js  # Three-agent orchestration
+└── utils/
+    ├── predictiveModel.js    # Failure prediction logic
+    ├── technicianManager.js  # Technician assignment & management
+    └── incidentPlayback.js  # Incident timeline recording
+```
 
-1. **Intent Parser**: Analyzes user commands and determines intent
-2. **Sensor Analyst**: Fetches and evaluates sensor data against thresholds
-3. **Maintenance Planner**: Creates and manages work tickets
-4. **Ops Reporter**: Generates summaries and visualizations
+### Frontend (React + TailwindCSS)
 
-### Workflow Example
+```
+src/
+├── pages/
+│   ├── DataDash.jsx      # Main dashboard
+│   ├── Technicians.jsx   # Technician management
+│   ├── Sustainability.jsx # Sustainability metrics
+│   └── WorkOrders.jsx   # Work order management
+├── components/
+│   ├── TopNavigation.jsx # Top nav bar
+│   ├── RackGrid.jsx      # Rack visualization
+│   ├── AICommandConsole.jsx # OpsGPT chat interface
+│   └── RedHaloBorder.jsx # Critical alert border
+└── hooks/
+    └── useRackData.js    # Rack data fetching hook
+```
 
-**User Command**: "Check power draw in Zone C and open a maintenance ticket if it's too high."
+### Reasoning Pipeline
 
-**Agent Process**:
+1. **User Query** → OpsGPT receives command
+2. **Context Retrieval** → Fetches shared context from multi-agent system
+3. **Data Fetching** → Retrieves rack data, technicians, work orders
+4. **Reasoning** → Analyzes query intent, recalls memory
+5. **Response Generation** → Creates conversational response with recommendations
+6. **Action Execution** → If needed, triggers work order creation or technician assignment
 
-1. **Step 1**: Fetch sensor data for Zone C
-2. **Step 2**: Evaluate if power draw exceeds threshold (70%)
-3. **Step 3**: If yes → Create maintenance ticket
-4. **Step 4**: Create alert notification
-5. **Result**: Human-readable summary with ticket ID
+### Multi-Agent Orchestration Flow
 
-### Technology Stack
+```
+Every 10 seconds:
+1. Sensor Analyst → Monitors racks, detects anomalies
+2. Maintenance Planner → Creates work orders, assigns technicians
+3. Ops Reporter → Summarizes health, generates report
+4. Results → Emitted via WebSocket to frontend
+5. Context → Stored for OpsGPT memory
+```
 
-**Frontend**:
-
-- React 18 + Vite
-- Tailwind CSS (Figma-like design system)
-- Framer Motion (animations)
-- Chart.js (data visualizations)
-- Web Speech API (voice commands)
-
-**Backend**:
-
-- Node.js + Express
-- Simulated sensor data with live updates
-- RESTful API endpoints
-- Multi-step workflow orchestration
-
-**AI Agent**:
-
-- Custom reasoning engine (`server/agents/opsmindAgent.js`)
-- Async/await pattern for sequential execution
-- Error handling and rollback capabilities
-
-## 🚀 Quick Start
+## 🚀 Getting Started
 
 ### Prerequisites
 
-- Node.js 18+ and npm
-- Modern browser with Web Speech API support (Chrome/Edge recommended)
+- Node.js 18+
+- npm or yarn
 
 ### Installation
 
 ```bash
+# Clone the repository
+git clone https://github.com/mkansara23/NSquaredHackAthon.git
+cd NSquaredHackAthon
+
 # Install dependencies
 npm install
-```
 
-### Running the Application
-
-**Option 1: Run both frontend and backend separately**
-
-```bash
-# Terminal 1: Start backend server
+# Start backend server (port 3001)
 npm run server
 
-# Terminal 2: Start frontend dev server
+# In another terminal, start frontend (port 5173)
 npm run dev
 ```
 
-**Option 2: Use the concurrent script (if available)**
+### Environment Setup
 
-```bash
-npm run dev:all
-```
+The backend uses:
 
-The application will be available at:
-
-- **Frontend**: http://localhost:5173
-- **Backend API**: http://localhost:3001
+- `systeminformation` library for real system metrics
+- Open-Meteo API for ambient temperature (no API key required)
+- WebSocket (Socket.io) for real-time updates
 
 ## 📡 API Endpoints
 
-### Sensor Endpoints
+### Racks & Sensors
 
-#### `GET /api/sensors`
+- `GET /api/racks` - Get all racks with live metrics
+- `GET /api/sensors` - Get sensor readings
+- `GET /api/predictions` - Get predictive analytics
 
-Get current sensor readings (temperature, power, humidity, voltage).
+### Work Orders
 
-**Query Parameters**:
+- `GET /api/tickets` - Get all work orders
+- `POST /api/tickets` - Create work order
+- `PATCH /api/tickets/:id` - Update work order status
 
-- `zone` (optional): Filter by zone (e.g., "Zone C")
-- `rack` (optional): Filter by rack ID
-- `type` (optional): Filter by sensor type (temperature, power, humidity, voltage)
+### Technicians
 
-**Response**:
+- `GET /api/technicians` - Get all technicians
+- `GET /api/technicians/:id` - Get single technician
 
-```json
-[
-  {
-    "rackId": "Rack 1",
-    "zone": "Zone A",
-    "temperature": 72,
-    "power": 65,
-    "humidity": 48,
-    "voltage": 208.5,
-    "timestamp": "2024-01-15T10:30:00.000Z"
-  }
-]
-```
+### Sites
 
-#### `GET /api/sensors/history`
+- `GET /api/sites` - Get all datacenter sites
+- `GET /api/sites/:id` - Get site with racks
+- `POST /api/sites/:id/switch` - Switch active site
 
-Get historical sensor data.
+### AI & Analytics
 
-**Query Parameters**:
+- `POST /api/agent/execute` - Execute OpsGPT command
+- `GET /api/agent/orchestrate` - Manually trigger agent orchestration
+- `GET /api/context` - Get shared context (memory)
+- `GET /api/sustainability` - Get sustainability metrics
+- `GET /api/incidents` - Get recent incidents
+- `GET /api/incidents/:id/playback` - Get incident playback
 
-- `type` (required): Sensor type (temperature, power, humidity, voltage)
-- `limit` (optional): Number of records (default: 50)
+## 🎨 UI Components
 
-### Ticket Endpoints
+### Dashboard
 
-#### `GET /api/tickets`
+- Real-time rack grid with color-coded status
+- Stats overview (Total, Critical, Warning, OK)
+- Work orders panel
+- Floating AI chat console
 
-Get all work tickets.
+### Technicians Page
 
-**Query Parameters**:
+- Technician cards with:
+  - Active work orders
+  - Fatigue level
+  - Specialization & certification
+  - Workload status
 
-- `status` (optional): Filter by status (open, in-progress, completed)
+### Sustainability Page
 
-#### `POST /api/tickets`
+- PUE metric with trend chart
+- Carbon intensity
+- Water usage
+- Energy cost
+- Environmental impact summary
 
-Create a new work ticket.
+## 🔧 Technical Highlights
 
-**Request Body**:
+### Real System Data Integration
 
-```json
-{
-  "target": "Rack 5",
-  "issue": "Fan malfunction",
-  "priority": "high",
-  "description": "Fan not spinning, temperature rising"
-}
-```
+- Uses `systeminformation` for CPU temp, load, memory
+- Blends with ambient temperature from weather API
+- Realistic rack temperature calculation
+- Threshold-based status determination (Fahrenheit)
 
-#### `PATCH /api/tickets/:id`
+### Predictive Analytics
 
-Update ticket status.
+- Linear regression on historical data
+- Trend analysis (increasing/decreasing/stable)
+- Confidence scoring
+- Time-to-failure predictions
 
-**Request Body**:
+### WebSocket Real-Time Updates
 
-```json
-{
-  "status": "in-progress",
-  "notes": "Technician assigned"
-}
-```
+- Rack status updates every 3 seconds
+- Work order updates
+- Agent analysis results
+- Site-specific subscriptions
 
-### Alert Endpoints
+### Work Order Auto-Creation
 
-#### `GET /api/alerts`
+- Automatic creation when rack becomes critical/warning
+- Intelligent technician assignment
+- Incident timeline recording
+- Status tracking (open → in-progress → completed)
 
-Get system alerts.
+## 🎯 NVIDIA Nemotron Challenge Compliance
 
-**Query Parameters**:
+### ✅ Reasoning Beyond Single Prompt
 
-- `severity` (optional): Filter by severity (info, warning, critical)
-- `limit` (optional): Number of records (default: 50)
+- Multi-agent system with shared context
+- OpsGPT recalls recent events and agent analyses
+- Conversational queries with context awareness
 
-#### `POST /api/alerts`
+### ✅ Multi-Step Workflow Orchestration
 
-Create a new alert.
+- Sensor Analyst → Maintenance Planner → Ops Reporter
+- Automated work order creation and assignment
+- Incident timeline tracking
 
-**Request Body**:
+### ✅ API & Tool Integration
 
-```json
-{
-  "message": "High power draw detected",
-  "severity": "warning",
-  "source": "opsmind-agent",
-  "data": {
-    "rackId": "Rack 5",
-    "power": 75
-  }
-}
-```
+- Real system data via `systeminformation`
+- Weather API for ambient temperature
+- Internal APIs for racks, technicians, work orders
+- WebSocket for real-time communication
 
-### Log Endpoints
+### ✅ Real-World Utility
 
-#### `GET /api/logs`
+- Predictive failure modeling
+- Technician workload balancing
+- Sustainability metrics
+- Multi-site monitoring
+- Voice interaction
 
-Get system logs.
+## 📝 Example Queries for OpsGPT
 
-**Query Parameters**:
+- _"What's the status of Rack 5?"_
+- _"Are there any critical issues?"_
+- _"What's our current risk level?"_
+- _"Which technician is busiest?"_
+- _"How efficient is the Singapore site?"_
+- _"What happened recently?"_
 
-- `level` (optional): Filter by log level (info, warning, critical, error)
-- `limit` (optional): Number of records (default: 100)
+## 🛠️ Development
 
-### AI Agent Endpoint
-
-#### `POST /api/agent/execute`
-
-Execute a multi-step AI workflow.
-
-**Request Body**:
-
-```json
-{
-  "command": "Check power draw in Zone C and create a ticket if it's too high"
-}
-```
-
-**Response**:
-
-```json
-{
-  "command": "Check power draw in Zone C...",
-  "steps": [
-    {
-      "step": 1,
-      "name": "Fetch Sensor Data",
-      "status": "completed",
-      "details": "Fetching power draw data for Zone C",
-      "result": "Retrieved 5 sensor readings",
-      "data": [...]
-    },
-    {
-      "step": 2,
-      "name": "Evaluate Threshold",
-      "status": "completed",
-      "details": "Checking if power draw exceeds 70% threshold",
-      "result": "Found 2 sensors exceeding threshold",
-      "data": { "threshold": 70, "highPowerCount": 2 }
-    },
-    {
-      "step": 3,
-      "name": "Create Maintenance Ticket",
-      "status": "completed",
-      "details": "Creating work order for high power draw",
-      "result": "Ticket #101 created for Rack 3",
-      "data": { "id": 101, "target": "Rack 3", ... }
-    }
-  ],
-  "reasoning": [
-    {
-      "step": 1,
-      "agent": "Intent Parser",
-      "action": "parse_command",
-      "reasoning": "Analyzing command: 'Check power draw...'",
-      "result": "Command parsed successfully"
-    },
-    {
-      "step": 2,
-      "agent": "Sensor Analyst",
-      "action": "fetch_sensors",
-      "reasoning": "Retrieved power data from 5 sensors",
-      "result": [...]
-    }
-  ],
-  "result": {
-    "success": true,
-    "message": "Power draw check completed. Found 2 sensor(s) exceeding threshold. Ticket #101 created for Rack 3.",
-    "summary": {
-      "sensorsChecked": 5,
-      "sensorsAboveThreshold": 2,
-      "ticketCreated": 101,
-      "highestPower": 75
-    }
-  },
-  "timestamp": "2024-01-15T10:30:00.000Z"
-}
-```
-
-## 🎮 Usage Examples
-
-### Example 1: Power Monitoring Workflow
-
-**Command**: "Check power draw in Zone C"
-
-**Agent Execution**:
-
-1. Fetches all sensors in Zone C
-2. Evaluates power readings against 70% threshold
-3. Creates ticket if threshold exceeded
-4. Generates alert notification
-5. Returns summary with statistics
-
-### Example 2: Temperature Monitoring
-
-**Command**: "Monitor temperature"
-
-**Agent Execution**:
-
-1. Fetches temperature data from all sensors
-2. Calculates averages and identifies anomalies
-3. Creates alerts for critical temperatures
-4. Returns environmental summary
-
-### Example 3: Ticket Creation
-
-**Command**: "Create ticket for Rack 5 about fan issue"
-
-**Agent Execution**:
-
-1. Parses rack number and issue type
-2. Creates work ticket with appropriate priority
-3. Logs action in system logs
-4. Returns ticket confirmation
-
-### Example 4: Shift Summary
-
-**Command**: "Generate shift summary"
-
-**Agent Execution**:
-
-1. Collects all tickets, alerts, and sensor data
-2. Calculates statistics (open tickets, critical alerts, averages)
-3. Generates human-readable summary
-4. Returns comprehensive report
-
-## 📁 Project Structure
+### Project Structure
 
 ```
 NSquaredHackAthon/
-├── server/
-│   ├── index.js                 # Express API server
-│   └── agents/
-│       └── opsmindAgent.js      # AI reasoning engine
-├── src/
-│   ├── components/
-│   │   ├── SensorMetrics.jsx    # Sensor monitoring panel
-│   │   ├── TicketsPanel.jsx    # Work orders management
-│   │   ├── SystemLogs.jsx      # Log viewer
-│   │   ├── AICommandConsole.jsx # AI chat interface
-│   │   ├── Header.jsx          # App header
-│   │   ├── Navigation.jsx      # Sidebar navigation
-│   │   └── ...
-│   ├── pages/
-│   │   ├── OpsMind.jsx         # Main OpsMind dashboard
-│   │   ├── Dashboard.jsx       # Legacy dashboard
-│   │   └── ...
-│   ├── hooks/
-│   │   └── useRackData.js      # Rack data hook
-│   ├── store/
-│   │   └── useAppStore.js      # Zustand state management
-│   ├── utils/
-│   │   └── geminiAI.js         # Gemini AI integration (optional)
-│   └── App.jsx                 # Main app component
-├── package.json
-└── README.md
+├── server/          # Backend Express server
+├── src/            # Frontend React app
+├── package.json    # Dependencies
+└── README.md       # This file
 ```
 
-## 🔧 Configuration
+### Key Technologies
 
-### Sensor Thresholds
-
-Default thresholds (configurable in `opsmindAgent.js`):
-
-- **Power Draw**: 70%
-- **Temperature**: 80°C
-- **Humidity**: 55%
-- **Voltage**: 207-209V range
-
-### Agent Configuration
-
-The AI agent can be extended with additional workflows by modifying `server/agents/opsmindAgent.js`. Add new command patterns in the `executeWorkflow` function.
-
-## 🎨 Design System
-
-The application uses a **Figma-inspired design system**:
-
-- **Colors**: Minimal palette with Figma blue (#18a0fb) as primary
-- **Typography**: Inter font family
-- **Shadows**: Subtle box-shadows for depth
-- **Borders**: Clean 1px borders with low opacity
-- **Spacing**: Consistent 4px/8px grid system
-
-## 🧪 Testing Workflows
-
-### Test Power Check Workflow
-
-1. Open AI Command Console
-2. Type: "Check power draw in Zone C"
-3. Observe reasoning chain visualization
-4. Verify ticket creation if threshold exceeded
-
-### Test Temperature Monitoring
-
-1. Navigate to Sensor Metrics tab
-2. Observe real-time temperature charts
-3. Use AI command: "Monitor temperature"
-4. Check alerts panel for critical temperatures
-
-### Test Ticket Management
-
-1. Navigate to Work Orders tab
-2. Click "+" to create new ticket
-3. Fill in target, issue, and priority
-4. Update ticket status through workflow
-
-## 🚀 Production Build
-
-```bash
-# Build frontend
-npm run build
-
-# Preview production build
-npm run preview
-```
-
-## 📝 Development Notes
-
-### Adding New Workflows
-
-1. Edit `server/agents/opsmindAgent.js`
-2. Add new command pattern in `executeWorkflow`
-3. Define workflow steps
-4. Add API calls as needed
-5. Return structured result with steps and reasoning
-
-### Extending API Endpoints
-
-1. Add new endpoint in `server/index.js`
-2. Update frontend components to consume new endpoint
-3. Add to AI agent if needed for workflows
-
-## 🎯 HackUTD Challenge Alignment
-
-This project demonstrates:
-
-✅ **Reasoning beyond a single prompt**: Multi-step workflow planning  
-✅ **Multi-step workflow orchestration**: Sequential API calls with error handling  
-✅ **Integration with external APIs**: Sensor, ticket, alert, and log endpoints  
-✅ **Real-world utility**: Practical datacenter operations management  
-✅ **Clear impact**: Reduces manual work, improves response time
+- **Frontend**: React, TailwindCSS, Framer Motion, Chart.js
+- **Backend**: Node.js, Express, Socket.io
+- **AI/Logic**: Custom multi-agent system
+- **Data**: systeminformation, Open-Meteo API
+- **Voice**: Web Speech API (STT/TTS)
 
 ## 📄 License
 
-Built for NVIDIA's HackUTD Challenge - NSquared Hackathon.
+This project is built for the NVIDIA x NMC² HackUTD challenge.
+
+## 👥 Contributors
+
+Built by the DataDash team for NVIDIA HackUTD 2024.
 
 ---
 
-**NMC² OpsMind** - _Intelligent datacenter operations, powered by AI reasoning._ 🚀
+**DataDash** - Intelligent Datacenter Operations, Powered by AI 🚀

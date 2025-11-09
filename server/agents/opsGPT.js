@@ -1,7 +1,10 @@
 /**
  * OpsGPT - Intelligent Datacenter Assistant
  * Conversational AI that knows all rack data and provides intelligent recommendations
+ * Enhanced with memory and reasoning context
  */
+
+import { getSharedContext } from './multiAgentSystem.js'
 
 function getAllRacks(context) {
   return context.racks || []
@@ -160,31 +163,107 @@ function generateConversationalResponse(command, context) {
   }
 }
 
+/**
+ * Enhanced response generation with memory and reasoning
+ */
+function generateEnhancedResponse(command, context, sharedContext, technicians, workOrders, sites) {
+  const lowerCommand = command.toLowerCase()
+  const racks = getAllRacks(context)
+  
+  // Risk level queries
+  if (lowerCommand.includes('risk') || lowerCommand.includes('risk level')) {
+    const lastAnalysis = sharedContext.lastAnalysis
+    if (lastAnalysis?.sensorAnalysis) {
+      const riskLevel = lastAnalysis.sensorAnalysis.riskLevel
+      const activeIssues = racks.filter(r => r.status !== 'ok').length
+      return `Current risk level: ${riskLevel.toUpperCase()}. ${activeIssues} rack(s) with issues. ${lastAnalysis.report?.summary || 'Monitoring all systems.'}`
+    }
+    const critical = racks.filter(r => r.status === 'critical').length
+    const warning = racks.filter(r => r.status === 'warning').length
+    if (critical > 0) return `Risk level: CRITICAL. ${critical} critical rack(s) require immediate attention.`
+    if (warning > 2) return `Risk level: HIGH. ${warning} racks in warning state.`
+    if (warning > 0) return `Risk level: MEDIUM. ${warning} rack(s) need monitoring.`
+    return `Risk level: LOW. All racks operating normally.`
+  }
+  
+  // Technician queries
+  if (lowerCommand.includes('technician') || lowerCommand.includes('busiest') || lowerCommand.includes('workload')) {
+    if (technicians && technicians.length > 0) {
+      const sorted = [...technicians].sort((a, b) => b.activeWorkOrders - a.activeWorkOrders)
+      const busiest = sorted[0]
+      return `Technician ${busiest.name} is currently the busiest with ${busiest.activeWorkOrders} active work order(s). ${busiest.specialization || 'General technician'}. Workload: ${busiest.activeWorkOrders >= busiest.maxConcurrent ? 'High' : busiest.activeWorkOrders > 0 ? 'Moderate' : 'Available'}.`
+    }
+    return `No technician data available.`
+  }
+  
+  // Efficiency queries
+  if (lowerCommand.includes('efficient') || lowerCommand.includes('efficiency') || lowerCommand.includes('pue')) {
+    const avgPUE = racks.reduce((sum, r) => sum + (r.pue || 1.2), 0) / racks.length
+    const siteName = sites.find(s => s.id === context.currentSite)?.name || 'Current site'
+    return `${sites.find(s => s.id === context.currentSite)?.name || 'Current site'} efficiency: PUE ${avgPUE.toFixed(2)}. ${avgPUE < 1.3 ? 'Excellent efficiency.' : avgPUE < 1.5 ? 'Good efficiency.' : 'Efficiency could be improved.'}`
+  }
+  
+  // Site-specific queries
+  if (lowerCommand.includes('singapore') || lowerCommand.includes('dallas') || lowerCommand.includes('frankfurt') || lowerCommand.includes('tokyo')) {
+    const siteMatch = sites.find(s => lowerCommand.includes(s.id) || lowerCommand.includes(s.name.toLowerCase()))
+    if (siteMatch) {
+      const siteRacks = racks.filter(r => r.siteId === siteMatch.id)
+      const critical = siteRacks.filter(r => r.status === 'critical').length
+      const warning = siteRacks.filter(r => r.status === 'warning').length
+      return `${siteMatch.name}: ${siteRacks.length} racks. ${critical} critical, ${warning} warnings, ${siteRacks.length - critical - warning} operational.`
+    }
+  }
+  
+  // Recent events queries
+  if (lowerCommand.includes('recent') || lowerCommand.includes('happened') || lowerCommand.includes('last')) {
+    const recent = sharedContext.recentEvents.slice(-5)
+    if (recent.length > 0) {
+      const summaries = recent.map(e => {
+        if (e.type === 'sensor_analysis') return `Sensor analysis: ${e.data.anomalies?.length || 0} anomalies detected`
+        if (e.type === 'agent_orchestration') return `Multi-agent analysis completed`
+        return `Event: ${e.type}`
+      })
+      return `Recent events: ${summaries.join('. ')}.`
+    }
+    return `No recent events recorded. All systems stable.`
+  }
+  
+  // Fall back to basic response
+  return generateConversationalResponse(command, context)
+}
+
 export async function executeOpsGPT(command, context = {}) {
   const steps = []
   const reasoning = []
   
-  // Step 1: Understand context
+  // Get shared context (memory) from multi-agent system
+  const sharedContext = getSharedContext()
+  
+  // Step 1: Understand context and recall memory
   reasoning.push({
     step: 1,
     agent: 'OpsGPT',
     action: 'analyze_context',
-    reasoning: `Analyzing user query: "${command}" and current rack status`,
-    result: 'Context analyzed'
+    reasoning: `Analyzing user query: "${command}". Recalling recent events and agent analyses.`,
+    result: `Context analyzed. ${sharedContext.recentEvents.length} recent events in memory.`
   })
   
   // Step 2: Fetch all rack data
   const racks = getAllRacks(context)
+  const technicians = context.technicians || []
+  const workOrders = context.workOrders || []
+  const sites = context.sites || []
+  
   reasoning.push({
     step: 2,
     agent: 'OpsGPT',
     action: 'fetch_rack_data',
-    reasoning: `Retrieved data for ${racks.length} racks`,
+    reasoning: `Retrieved data for ${racks.length} racks across ${sites.length} sites`,
     result: `${racks.length} racks analyzed`
   })
   
-  // Step 3: Generate intelligent response
-  const response = generateConversationalResponse(command, context)
+  // Step 3: Enhanced response generation with memory
+  const response = generateEnhancedResponse(command, context, sharedContext, technicians, workOrders, sites)
   
   steps.push({
     step: 1,

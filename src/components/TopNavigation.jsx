@@ -1,11 +1,13 @@
 import { NavLink, useLocation } from 'react-router-dom'
-import { Zap, Home, ClipboardList, MessageSquare, BarChart3, User, Moon, Sun, Volume2, VolumeX } from 'lucide-react'
+import { Zap, Home, ClipboardList, MessageSquare, BarChart3, User as UserIcon, Moon, Sun, Volume2, VolumeX, Leaf } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useAppStore } from '../store/useAppStore'
 
 const navItems = [
   { path: '/', icon: Home, label: 'Dashboard' },
   { path: '/workorders', icon: ClipboardList, label: 'Work Orders' },
+  { path: '/technicians', icon: UserIcon, label: 'Technicians' },
+  { path: '/sustainability', icon: Leaf, label: 'Sustainability' },
   { path: '/chat', icon: MessageSquare, label: 'AI Chat' },
   { path: '/reports', icon: BarChart3, label: 'Reports' },
 ]
@@ -123,7 +125,7 @@ function TopNavigation({ theme, toggleTheme }) {
               }`}
               aria-label="Profile"
             >
-              <User className="h-5 w-5" />
+              <UserIcon className="h-5 w-5" />
             </button>
           </div>
         </div>

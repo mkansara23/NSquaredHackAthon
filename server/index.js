@@ -1,12 +1,28 @@
 import express from 'express'
 import cors from 'cors'
 import si from 'systeminformation'
+import { createServer } from 'http'
+import { Server } from 'socket.io'
 
 const app = express()
+const server = createServer(app)
+const io = new Server(server, {
+  cors: {
+    origin: '*',
+    methods: ['GET', 'POST']
+  }
+})
+
 const PORT = 3001
 
 app.use(cors())
 app.use(express.json())
+
+// Import new systems
+import { orchestrateAgents, getSharedContext, addToContext } from './agents/multiAgentSystem.js'
+import { addDataPoint, predictTimeToCritical, generateProactiveAlert } from './utils/predictiveModel.js'
+import { getTechnicians, assignWorkOrder, completeWorkOrder, updateTechnicianWorkload } from './utils/technicianManager.js'
+import { recordEvent, getRecentIncidents, getPlaybackData, formatTimelineForPlayback } from './utils/incidentPlayback.js'
 
 // Mock work orders / tickets
 let workOrders = []
@@ -28,6 +44,25 @@ let sensorHistory = {
 
 // Track crash events
 let crashHistory = []
+
+// Multi-site datacenter support
+const sites = [
+  { id: 'dallas', name: 'Dallas Data Center', location: { lat: 32.77, lon: -96.79 }, timezone: 'America/Chicago' },
+  { id: 'singapore', name: 'Singapore Data Center', location: { lat: 1.29, lon: 103.85 }, timezone: 'Asia/Singapore' },
+  { id: 'frankfurt', name: 'Frankfurt Data Center', location: { lat: 50.11, lon: 8.68 }, timezone: 'Europe/Berlin' },
+  { id: 'tokyo', name: 'Tokyo Data Center', location: { lat: 35.68, lon: 139.69 }, timezone: 'Asia/Tokyo' }
+]
+
+// Current active site (default to Dallas)
+let currentSite = 'dallas'
+
+// Site-specific rack data
+const siteRacks = {
+  dallas: [],
+  singapore: [],
+  frankfurt: [],
+  tokyo: []
+}
 
 // Generate mock rack data (20 racks for 4x5 grid)
 function generateRack(rackNumber) {
@@ -107,11 +142,20 @@ function generateRack(rackNumber) {
   }
 }
 
-// Initialize racks with simulated data
-let racks = []
-for (let i = 1; i <= 20; i++) {
-  racks.push(generateRack(i))
-}
+// Initialize racks with simulated data for each site
+sites.forEach(site => {
+  const siteRackList = []
+  for (let i = 1; i <= 20; i++) {
+    const rack = generateRack(i)
+    rack.siteId = site.id
+    rack.siteName = site.name
+    siteRackList.push(rack)
+  }
+  siteRacks[site.id] = siteRackList
+})
+
+// Default to Dallas racks
+let racks = siteRacks.dallas
 
 // Add some initial variation to make simulation more realistic
 // Some racks start slightly warmer/cooler
@@ -412,6 +456,19 @@ setInterval(async () => {
           (systemData.cpuTemp + (ambientTemp - 25) * 0.3) : 70
         const basePower = systemData ? systemData.cpuLoad : 50
         
+        // Update technician workload
+        if (workOrder.assignedToId) {
+          completeWorkOrder(workOrder.assignedToId)
+        }
+        
+        // Record completion event
+        recordEvent(rack.id, 'work_order_completed', {
+          workOrderId: workOrder.id,
+          technician: workOrder.assignedTo,
+          rackId: rack.rackId,
+          status: 'completed'
+        })
+        
         return {
           ...rack,
           status: 'ok',
@@ -498,6 +555,40 @@ setInterval(async () => {
     
     // Use rackTempC for display (convert back to Celsius for consistency)
     const newTemp = rackTempC
+    
+    // Add to predictive model history
+    addDataPoint(rack.id, {
+      temp: newTemp,
+      power: newPower,
+      status: newStatus,
+      cpuUsage: newCpuUsage,
+      memoryUsage: newMemoryUsage
+    })
+    
+    // Get predictive failure alert
+    const prediction = predictTimeToCritical(rack.id, {
+      temp: newTemp,
+      power: newPower,
+      status: newStatus,
+      cpuUsage: newCpuUsage,
+      memoryUsage: newMemoryUsage
+    })
+    
+    let proactiveAlert = null
+    if (prediction?.overall) {
+      proactiveAlert = generateProactiveAlert(rack.rackId, prediction)
+      if (proactiveAlert) {
+        alerts.push({
+          id: alerts.length + 1,
+          message: proactiveAlert.message,
+          severity: proactiveAlert.severity,
+          source: 'Predictive Model',
+          data: { rackId: rack.id, prediction },
+          timestamp: new Date().toISOString(),
+          acknowledged: false
+        })
+      }
+    }
     
     // Update other metrics with realistic variations (some based on real data)
     let newHumidity = rack.humidity || (45 + Math.random() * 10)
@@ -646,6 +737,35 @@ setInterval(async () => {
       workOrders.push(autoTicket)
       rack.workOrderId = ticketId
       rack.acknowledged = true // Mark as acknowledged when work order is created
+      
+      // Auto-assign technician
+      const assignedTech = assignWorkOrder(autoTicket, rack.issueType || 'general', rack.siteId || 'dallas')
+      if (assignedTech) {
+        autoTicket.assignedTo = assignedTech.name
+        autoTicket.assignedToId = assignedTech.id
+        autoTicket.updatedAt = new Date().toISOString()
+        
+        // Record incident event
+        recordEvent(rack.id, 'technician_assigned', {
+          workOrderId: ticketId,
+          technician: assignedTech.name,
+          rackId: rack.rackId
+        })
+      }
+      
+      // Record incident event
+      recordEvent(rack.id, 'work_order_created', {
+        workOrderId: ticketId,
+        issue: autoTicket.issue,
+        rackId: rack.rackId,
+        priority: autoTicket.priority
+      })
+      
+      recordEvent(rack.id, 'status_change', {
+        rackId: rack.rackId,
+        previousStatus: previousStatus,
+        newStatus: newStatus
+      })
       
       // Log the auto-creation
       systemLogs.push({
@@ -805,6 +925,41 @@ setInterval(async () => {
       lastUpdate: timestamp,
     }
   })
+  
+  // Update technician workloads
+  const allTechnicians = getTechnicians()
+  allTechnicians.forEach(tech => {
+    updateTechnicianWorkload(tech.id, workOrders)
+  })
+  
+  // Run multi-agent orchestration every 10 seconds
+  if (Date.now() % 10000 < 3000) { // Roughly every 10 seconds
+    orchestrateAgents({
+      racks,
+      workOrders,
+      technicians: allTechnicians,
+      alerts,
+      systemLogs,
+      ticketCounter,
+      sites
+    }).then(result => {
+      // Emit agent results via WebSocket
+      io.emit('agent-analysis', result)
+      
+      // Add to context for OpsGPT memory
+      addToContext({
+        type: 'agent_orchestration',
+        data: result
+      })
+    }).catch(err => {
+      console.error('Agent orchestration error:', err)
+    })
+  }
+  
+  // Emit real-time updates via WebSocket
+  io.emit('racks-update', racks)
+  io.emit('workorders-update', workOrders)
+  
 }, 3000) // Update every 3 seconds for real-time feel
 
 // ==================== API ENDPOINTS ====================
@@ -1204,7 +1359,162 @@ app.get('/api/crashes', (req, res) => {
   res.json(crashHistory.slice(-limit))
 })
 
-app.listen(PORT, () => {
+// GET /api/technicians - Get all technicians
+app.get('/api/technicians', (req, res) => {
+  const { location } = req.query
+  const techs = getTechnicians(location)
+  res.json(techs)
+})
+
+// GET /api/technicians/:id - Get single technician
+app.get('/api/technicians/:id', (req, res) => {
+  const tech = getTechnicianById(parseInt(req.params.id))
+  if (!tech) {
+    return res.status(404).json({ error: 'Technician not found' })
+  }
+  res.json(tech)
+})
+
+// GET /api/sites - Get all datacenter sites
+app.get('/api/sites', (req, res) => {
+  const siteSummaries = sites.map(site => {
+    const siteRacksList = siteRacks[site.id] || []
+    const critical = siteRacksList.filter(r => r.status === 'critical').length
+    const warning = siteRacksList.filter(r => r.status === 'warning').length
+    const ok = siteRacksList.filter(r => r.status === 'ok').length
+    
+    return {
+      ...site,
+      totalRacks: siteRacksList.length,
+      criticalRacks: critical,
+      warningRacks: warning,
+      okRacks: ok,
+      healthScore: siteRacksList.length > 0 ? Math.round((ok / siteRacksList.length) * 100) : 100
+    }
+  })
+  res.json(siteSummaries)
+})
+
+// GET /api/sites/:id - Get single site with racks
+app.get('/api/sites/:id', (req, res) => {
+  const site = sites.find(s => s.id === req.params.id)
+  if (!site) {
+    return res.status(404).json({ error: 'Site not found' })
+  }
+  
+  const siteRacksList = siteRacks[site.id] || []
+  res.json({
+    ...site,
+    racks: siteRacksList
+  })
+})
+
+// POST /api/sites/:id/switch - Switch active site
+app.post('/api/sites/:id/switch', (req, res) => {
+  const site = sites.find(s => s.id === req.params.id)
+  if (!site) {
+    return res.status(404).json({ error: 'Site not found' })
+  }
+  
+  currentSite = req.params.id
+  racks = siteRacks[currentSite] || []
+  
+  res.json({
+    success: true,
+    currentSite,
+    message: `Switched to ${site.name}`
+  })
+})
+
+// GET /api/incidents - Get recent incidents
+app.get('/api/incidents', (req, res) => {
+  const { limit = 20, rackId } = req.query
+  let incidents = getRecentIncidents(parseInt(limit))
+  
+  if (rackId) {
+    incidents = incidents.filter(inc => inc.rackId === parseInt(rackId))
+  }
+  
+  res.json(incidents.map(inc => ({
+    ...inc,
+    playback: formatTimelineForPlayback(inc)
+  })))
+})
+
+// GET /api/incidents/:id/playback - Get incident playback data
+app.get('/api/incidents/:id/playback', (req, res) => {
+  const playback = getPlaybackData(req.params.id)
+  if (!playback) {
+    return res.status(404).json({ error: 'Incident not found' })
+  }
+  res.json(playback)
+})
+
+// GET /api/sustainability - Get sustainability metrics
+app.get('/api/sustainability', (req, res) => {
+  const totalPower = racks.reduce((sum, r) => sum + (r.powerUtilization || 0), 0)
+  const avgPUE = racks.reduce((sum, r) => sum + (r.pue || 1.2), 0) / racks.length
+  const totalCO2 = totalPower * avgPUE * 0.5 // kg CO2 per kWh
+  const totalWater = totalPower * avgPUE * 0.001 // L per kWh
+  const energyCost = totalPower * 0.12 // $0.12 per kWh
+  
+  const uptime = racks.reduce((sum, r) => {
+    const daysSinceMaintenance = (Date.now() - new Date(r.lastMaintenance).getTime()) / (1000 * 60 * 60 * 24)
+    return sum + (r.uptime || daysSinceMaintenance)
+  }, 0) / racks.length
+  
+  res.json({
+    pue: avgPUE.toFixed(2),
+    carbonIntensity: (totalCO2 / totalPower).toFixed(3),
+    totalCO2: totalCO2.toFixed(2),
+    totalWater: totalWater.toFixed(2),
+    energyCostPerHour: energyCost.toFixed(2),
+    averageUptime: uptime.toFixed(1),
+    totalRacks: racks.length,
+    timestamp: new Date().toISOString()
+  })
+})
+
+// GET /api/agent/orchestrate - Manually trigger agent orchestration
+app.get('/api/agent/orchestrate', async (req, res) => {
+  try {
+    const allTechnicians = getTechnicians()
+    const result = await orchestrateAgents({
+      racks,
+      workOrders,
+      technicians: allTechnicians,
+      alerts,
+      systemLogs,
+      ticketCounter,
+      sites
+    })
+    res.json(result)
+  } catch (error) {
+    console.error('Agent orchestration error:', error)
+    res.status(500).json({ error: error.message })
+  }
+})
+
+// GET /api/context - Get shared context for OpsGPT memory
+app.get('/api/context', (req, res) => {
+  res.json(getSharedContext())
+})
+
+// WebSocket connection handling
+io.on('connection', (socket) => {
+  console.log('Client connected:', socket.id)
+  
+  socket.on('disconnect', () => {
+    console.log('Client disconnected:', socket.id)
+  })
+  
+  socket.on('subscribe-site', (siteId) => {
+    socket.join(`site-${siteId}`)
+    console.log(`Client ${socket.id} subscribed to site ${siteId}`)
+  })
+})
+
+server.listen(PORT, () => {
   console.log(`🚀 DataDash API running on http://localhost:${PORT}`)
   console.log(`📊 Monitoring ${racks.length} racks with REAL system data (updates every 3s)`)
   console.log(`🌡️  Using Open-Meteo API for ambient temperature (https://api.open-meteo.com)`)
