@@ -177,6 +177,27 @@ function RackCard({ rack, theme, isHighlighted, onClick }) {
               }`}
             >
               <div className="space-y-2 text-xs">
+                {rack.crashed && (
+                  <div className={`px-2 py-1 rounded border ${
+                    theme === 'dark' ? 'border-[#f24822] bg-[rgba(242,72,34,0.1)]' : 'border-[#f24822] bg-[rgba(242,72,34,0.05)]'
+                  }`}>
+                    <span className="text-[#f24822] font-semibold">⚠️ CRASHED</span>
+                    {rack.crashCount > 0 && (
+                      <span className={`ml-2 ${theme === 'dark' ? 'text-gray-400' : 'text-gray-500'}`}>
+                        ({rack.crashCount} crash{rack.crashCount > 1 ? 'es' : ''})
+                      </span>
+                    )}
+                  </div>
+                )}
+                {rack.predictions && rack.predictions.temperature && (
+                  <div className={`px-2 py-1 rounded border ${
+                    theme === 'dark' ? 'border-[rgba(255,255,255,0.1)]' : 'border-[rgba(0,0,0,0.1)]'
+                  }`}>
+                    <span className={theme === 'dark' ? 'text-gray-300' : 'text-[#0a0a0a]'}>
+                      🔮 Temp: {rack.predictions.temperature.value}°C ({rack.predictions.temperature.trend})
+                    </span>
+                  </div>
+                )}
                 <div className={`flex items-center space-x-2 px-2 py-1 rounded border ${
                   theme === 'dark' ? 'border-[rgba(255,255,255,0.1)]' : 'border-[rgba(0,0,0,0.1)]'
                 }`} style={{

@@ -13,13 +13,20 @@ let ticketCounter = 100
 let alerts = []
 let systemLogs = []
 
-// Sensor data storage
+// Sensor data storage with extended history for predictions
 let sensorHistory = {
   temperature: [],
   power: [],
   humidity: [],
-  voltage: []
+  voltage: [],
+  cpuUsage: [],
+  networkTraffic: [],
+  diskIO: [],
+  memoryUsage: []
 }
+
+// Track crash events
+let crashHistory = []
 
 // Generate mock rack data (20 racks for 4x5 grid)
 function generateRack(rackNumber) {
@@ -42,17 +49,29 @@ function generateRack(rackNumber) {
     networkTraffic: Math.random() * 80, // 0-80 Gbps
     diskIO: Math.random() * 60, // 0-60 MB/s
     memoryUsage: 50 + Math.random() * 30, // 50-80%
+    // Additional important datacenter metrics
+    pue: 1.2 + Math.random() * 0.3, // Power Usage Effectiveness (1.0-1.5)
+    coolingEfficiency: 85 + Math.random() * 10, // 85-95%
+    redundancy: Math.random() > 0.3 ? 'active-active' : 'active-passive', // Redundancy status
+    networkLatency: 1 + Math.random() * 4, // 1-5ms
+    storageCapacity: 60 + Math.random() * 30, // 60-90% used
+    errorRate: Math.random() * 0.1, // 0-0.1% error rate
+    fanSpeed: 2000 + Math.random() * 1000, // 2000-3000 RPM
+    psuHealth: 90 + Math.random() * 8, // 90-98% PSU health
     uptime,
     status: 'ok',
     acknowledged: false,
     workOrderId: null,
+    crashed: false, // Track if rack has crashed
+    crashCount: 0, // Number of crashes
+    lastCrash: null, // Timestamp of last crash
     nodes: Math.floor(Math.random() * 8) + 4,
     lastMaintenance: new Date(Date.now() - Math.random() * 90 * 24 * 60 * 60 * 1000).toISOString(),
     technician: ['John Doe', 'Jane Smith', 'Mike Johnson', 'Sarah Lee'][Math.floor(Math.random() * 4)],
     // Track trends for realistic simulation
     tempTrend: 0, // -1 (cooling), 0 (stable), 1 (heating)
     powerTrend: 0,
-    issueType: null, // 'cooling', 'overload', 'fan', null
+    issueType: null, // 'cooling', 'overload', 'fan', 'crash', null
     lastUpdate: Date.now(),
   }
 }
@@ -78,6 +97,65 @@ racks = racks.map((rack, index) => {
 
 // Track which racks are currently critical (max 1-2)
 let criticalRackIds = new Set()
+
+// Predictive analytics function - uses linear regression on historical data
+function predictMetric(history, minutesAhead = 5) {
+  if (history.length < 3) return null
+  
+  // Use last 10 data points for prediction
+  const recentData = history.slice(-10)
+  const n = recentData.length
+  
+  // Simple linear regression: y = mx + b
+  let sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0
+  
+  recentData.forEach((point, index) => {
+    const x = index
+    const y = point.value || point
+    sumX += x
+    sumY += y
+    sumXY += x * y
+    sumX2 += x * x
+  })
+  
+  const slope = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX)
+  const intercept = (sumY - slope * sumX) / n
+  
+  // Predict future value
+  const futureX = n + (minutesAhead / 3) // Assuming 3-second intervals
+  const predicted = slope * futureX + intercept
+  
+  // Calculate confidence based on data variance
+  const mean = sumY / n
+  const variance = recentData.reduce((sum, point) => {
+    const val = point.value || point
+    return sum + Math.pow(val - mean, 2)
+  }, 0) / n
+  const confidence = Math.max(0, Math.min(100, 100 - Math.sqrt(variance) * 2))
+  
+  return {
+    value: Math.round(predicted * 10) / 10,
+    confidence: Math.round(confidence),
+    trend: slope > 0.1 ? 'increasing' : slope < -0.1 ? 'decreasing' : 'stable'
+  }
+}
+
+// Get predictions for a rack
+function getRackPredictions(rackId) {
+  const rackHistory = {
+    temperature: sensorHistory.temperature.filter(h => h.rack === rackId).slice(-20),
+    power: sensorHistory.power.filter(h => h.rack === rackId).slice(-20),
+    cpuUsage: sensorHistory.cpuUsage?.filter(h => h.rack === rackId).slice(-20) || [],
+    memoryUsage: sensorHistory.memoryUsage?.filter(h => h.rack === rackId).slice(-20) || []
+  }
+  
+  return {
+    temperature: predictMetric(rackHistory.temperature, 5),
+    power: predictMetric(rackHistory.power, 5),
+    cpuUsage: predictMetric(rackHistory.cpuUsage, 5),
+    memoryUsage: predictMetric(rackHistory.memoryUsage, 5)
+  }
+}
 
 // Realistic rack simulation - gradual changes with occasional issues
 // Update more frequently for real-time feel (every 3 seconds)
@@ -201,6 +279,38 @@ setInterval(() => {
     let newMemoryUsage = rack.memoryUsage || (50 + Math.random() * 30)
     newMemoryUsage = Math.max(30, Math.min(85, newMemoryUsage + (Math.random() - 0.5) * 1))
     
+    // Update additional datacenter metrics
+    let newPUE = rack.pue || (1.2 + Math.random() * 0.3)
+    newPUE = Math.max(1.0, Math.min(1.5, newPUE + (Math.random() - 0.5) * 0.02))
+    
+    let newCoolingEfficiency = rack.coolingEfficiency || (85 + Math.random() * 10)
+    newCoolingEfficiency = Math.max(80, Math.min(98, newCoolingEfficiency + (Math.random() - 0.5) * 0.5))
+    
+    let newNetworkLatency = rack.networkLatency || (1 + Math.random() * 4)
+    newNetworkLatency = Math.max(0.5, Math.min(10, newNetworkLatency + (Math.random() - 0.5) * 0.2))
+    
+    let newStorageCapacity = rack.storageCapacity || (60 + Math.random() * 30)
+    newStorageCapacity = Math.max(50, Math.min(95, newStorageCapacity + (Math.random() - 0.5) * 0.5))
+    
+    let newErrorRate = rack.errorRate || (Math.random() * 0.1)
+    newErrorRate = Math.max(0, Math.min(0.5, newErrorRate + (Math.random() - 0.5) * 0.01))
+    
+    let newFanSpeed = rack.fanSpeed || (2000 + Math.random() * 1000)
+    // Fan speed increases if temperature is high
+    if (newTemp > 80) {
+      newFanSpeed = Math.min(3500, newFanSpeed + 50 + Math.random() * 100)
+    } else {
+      newFanSpeed = Math.max(1500, Math.min(3000, newFanSpeed + (Math.random() - 0.5) * 50))
+    }
+    
+    let newPSUHealth = rack.psuHealth || (90 + Math.random() * 8)
+    // PSU health degrades if power is high or if rack has crashed
+    if (newPower > 75 || rack.crashed) {
+      newPSUHealth = Math.max(70, newPSUHealth - 0.1 - Math.random() * 0.2)
+    } else {
+      newPSUHealth = Math.max(85, Math.min(98, newPSUHealth + (Math.random() - 0.5) * 0.1))
+    }
+    
     // Determine status based on thresholds - but limit to max 2 critical
     if (newTemp > 85 || newPower > 80) {
       // Only allow critical if we have less than 2 critical racks
@@ -223,15 +333,101 @@ setInterval(() => {
       rack.powerTrend = 0
     }
     
-    // Store sensor history
+    // CRASH SIMULATION - Occasionally racks crash and auto-create work orders
+    let crashed = false
+    let crashReason = null
+    
+    // Higher crash probability if rack is critical or has been running for a long time
+    const crashProbability = rack.status === 'critical' ? 0.15 : 
+                            rack.uptime > 25 ? 0.08 : 
+                            rack.crashCount > 0 ? 0.12 : 0.03
+    
+    if (Math.random() < crashProbability && !rack.crashed && rack.status !== 'ok') {
+      crashed = true
+      crashReason = rack.issueType === 'cooling' ? 'Thermal shutdown' :
+                   rack.issueType === 'overload' ? 'Power overload failure' :
+                   rack.issueType === 'fan' ? 'Fan failure causing system crash' :
+                   'System crash - unknown cause'
+      
+      // Auto-create work order for crash
+      const ticketId = ticketCounter++
+      const crashTicket = {
+        id: ticketId,
+        target: rack.rackId,
+        issue: `CRASH: ${crashReason}`,
+        description: `${rack.rackId} experienced a system crash. ${crashReason}. Immediate attention required.`,
+        priority: 'high',
+        status: 'open',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        autoGenerated: true,
+        crashEvent: true
+      }
+      
+      workOrders.push(crashTicket)
+      rack.workOrderId = ticketId
+      rack.crashed = true
+      rack.crashCount = (rack.crashCount || 0) + 1
+      rack.lastCrash = new Date().toISOString()
+      rack.status = 'critical'
+      
+      // Log crash event
+      crashHistory.push({
+        rackId: rack.id,
+        rackIdDisplay: rack.rackId,
+        timestamp: new Date().toISOString(),
+        reason: crashReason,
+        ticketId: ticketId
+      })
+      
+      alerts.push({
+        id: alerts.length + 1,
+        message: `${rack.rackId} CRASHED: ${crashReason}`,
+        severity: 'critical',
+        source: 'system',
+        data: { rackId: rack.id, ticketId },
+        timestamp: new Date().toISOString(),
+        acknowledged: false
+      })
+      
+      systemLogs.push({
+        timestamp: new Date().toISOString(),
+        level: 'critical',
+        message: `${rack.rackId} crashed: ${crashReason}. Auto-created work order #${ticketId}`,
+        source: 'system'
+      })
+    }
+    
+    // If rack was crashed but is now recovered (work order completed)
+    if (rack.crashed && rack.workOrderId) {
+      const workOrder = workOrders.find(wo => wo.id === rack.workOrderId)
+      if (workOrder && workOrder.status === 'completed') {
+        rack.crashed = false
+        rack.status = 'ok'
+      }
+    }
+    
+    // Store sensor history for predictions
     const timestamp = Date.now()
     sensorHistory.temperature.push({ time: timestamp, value: newTemp, rack: rack.id })
     sensorHistory.power.push({ time: timestamp, value: newPower, rack: rack.id })
+    if (sensorHistory.cpuUsage) {
+      sensorHistory.cpuUsage.push({ time: timestamp, value: newCpuUsage, rack: rack.id })
+    } else {
+      sensorHistory.cpuUsage = [{ time: timestamp, value: newCpuUsage, rack: rack.id }]
+    }
+    if (sensorHistory.memoryUsage) {
+      sensorHistory.memoryUsage.push({ time: timestamp, value: newMemoryUsage, rack: rack.id })
+    } else {
+      sensorHistory.memoryUsage = [{ time: timestamp, value: newMemoryUsage, rack: rack.id }]
+    }
     
-    // Keep only last 100 readings
-    if (sensorHistory.temperature.length > 100) {
+    // Keep only last 200 readings for better predictions
+    if (sensorHistory.temperature.length > 200) {
       sensorHistory.temperature.shift()
       sensorHistory.power.shift()
+      if (sensorHistory.cpuUsage) sensorHistory.cpuUsage.shift()
+      if (sensorHistory.memoryUsage) sensorHistory.memoryUsage.shift()
     }
     
     return {
@@ -245,8 +441,16 @@ setInterval(() => {
       networkTraffic: Math.round(newNetworkTraffic * 10) / 10,
       diskIO: Math.round(newDiskIO * 10) / 10,
       memoryUsage: Math.round(newMemoryUsage * 10) / 10,
+      pue: Math.round(newPUE * 100) / 100,
+      coolingEfficiency: Math.round(newCoolingEfficiency * 10) / 10,
+      networkLatency: Math.round(newNetworkLatency * 10) / 10,
+      storageCapacity: Math.round(newStorageCapacity * 10) / 10,
+      errorRate: Math.round(newErrorRate * 1000) / 1000,
+      fanSpeed: Math.round(newFanSpeed),
+      psuHealth: Math.round(newPSUHealth * 10) / 10,
       status: newStatus,
       issueType: newIssueType,
+      crashed: crashed || rack.crashed,
       lastUpdate: timestamp,
     }
   })
@@ -573,18 +777,33 @@ app.get('/api/work-orders', (req, res) => {
 
 // GET /api/racks - Get all racks with live metrics
 app.get('/api/racks', (req, res) => {
-  // Return racks with all live metrics
-  const racksWithMetrics = racks.map(rack => ({
-    ...rack,
-    // Ensure all metrics are included
-    humidity: rack.humidity || 45 + Math.random() * 10,
-    voltage: rack.voltage || 208 + (Math.random() - 0.5) * 2,
-    cpuUsage: rack.cpuUsage || 40 + Math.random() * 30,
-    networkTraffic: rack.networkTraffic || Math.random() * 80,
-    diskIO: rack.diskIO || Math.random() * 60,
-    memoryUsage: rack.memoryUsage || 50 + Math.random() * 30,
-    lastUpdate: rack.lastUpdate || Date.now()
-  }))
+  // Return racks with all live metrics including predictions
+  const racksWithMetrics = racks.map(rack => {
+    const predictions = getRackPredictions(rack.id)
+    return {
+      ...rack,
+      // Ensure all metrics are included
+      humidity: rack.humidity || 45 + Math.random() * 10,
+      voltage: rack.voltage || 208 + (Math.random() - 0.5) * 2,
+      cpuUsage: rack.cpuUsage || 40 + Math.random() * 30,
+      networkTraffic: rack.networkTraffic || Math.random() * 80,
+      diskIO: rack.diskIO || Math.random() * 60,
+      memoryUsage: rack.memoryUsage || 50 + Math.random() * 30,
+      pue: rack.pue || (1.2 + Math.random() * 0.3),
+      coolingEfficiency: rack.coolingEfficiency || (85 + Math.random() * 10),
+      redundancy: rack.redundancy || (Math.random() > 0.3 ? 'active-active' : 'active-passive'),
+      networkLatency: rack.networkLatency || (1 + Math.random() * 4),
+      storageCapacity: rack.storageCapacity || (60 + Math.random() * 30),
+      errorRate: rack.errorRate || (Math.random() * 0.1),
+      fanSpeed: rack.fanSpeed || (2000 + Math.random() * 1000),
+      psuHealth: rack.psuHealth || (90 + Math.random() * 8),
+      crashed: rack.crashed || false,
+      crashCount: rack.crashCount || 0,
+      lastCrash: rack.lastCrash || null,
+      predictions, // Include predictions
+      lastUpdate: rack.lastUpdate || Date.now()
+    }
+  })
   res.json(racksWithMetrics)
 })
 
@@ -598,9 +817,47 @@ app.get('/api/racks/:id', (req, res) => {
   res.json(rack)
 })
 
+// GET /api/predictions/:rackId - Get predictions for a specific rack
+app.get('/api/predictions/:rackId', (req, res) => {
+  const rackId = parseInt(req.params.rackId)
+  const rack = racks.find(r => r.id === rackId)
+  
+  if (!rack) {
+    return res.status(404).json({ error: 'Rack not found' })
+  }
+  
+  const predictions = getRackPredictions(rackId)
+  res.json({
+    rackId: rack.rackId,
+    predictions,
+    timestamp: new Date().toISOString()
+  })
+})
+
+// GET /api/predictions - Get predictions for all racks
+app.get('/api/predictions', (req, res) => {
+  const allPredictions = racks.map(rack => ({
+    rackId: rack.id,
+    rackIdDisplay: rack.rackId,
+    predictions: getRackPredictions(rack.id),
+    currentStatus: rack.status,
+    timestamp: new Date().toISOString()
+  }))
+  
+  res.json(allPredictions)
+})
+
+// GET /api/crashes - Get crash history
+app.get('/api/crashes', (req, res) => {
+  const { limit = 50 } = req.query
+  res.json(crashHistory.slice(-limit))
+})
+
 app.listen(PORT, () => {
-  console.log(`🚀 NMC² OpsMind API running on http://localhost:${PORT}`)
+  console.log(`🚀 DataDash API running on http://localhost:${PORT}`)
   console.log(`📊 Simulating ${racks.length} racks with live telemetry (updates every 3s)`)
+  console.log(`🔮 Predictive analytics enabled - forecasting future metrics`)
+  console.log(`💥 Crash simulation active - auto-creating work orders on failures`)
   console.log(`🤖 AI Agent ready for multi-step workflows`)
   console.log(`\nAvailable endpoints:`)
   console.log(`  GET  /api/sensors - Get live sensor readings`)
