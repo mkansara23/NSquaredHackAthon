@@ -8,7 +8,7 @@ function Header({ theme, toggleTheme }) {
       animate={{ y: 0, opacity: 1 }}
       className={`sticky top-0 z-50 backdrop-blur-md border-b ${
         theme === 'dark'
-          ? 'bg-dark-surface/80 border-cyan-500/20'
+          ? 'bg-gray-900/80 border-cyan-500/20'
           : 'bg-white/80 border-cyan-200/30'
       }`}
     >
