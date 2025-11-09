@@ -10,30 +10,12 @@ function DataDash({ theme }) {
   const { racks, loading } = useRackData()
   const { voiceMode } = useAppStore()
   const [criticalRacks, setCriticalRacks] = useState([])
-  const [pendingWorkOrderRacks, setPendingWorkOrderRacks] = useState(new Set())
 
-  // Monitor for critical racks - prompt user for work order instead of auto-creating
+  // Monitor for critical racks (work orders are now auto-created on backend)
   useEffect(() => {
     const critical = racks.filter(r => r.status === 'critical')
     setCriticalRacks(critical)
-    
-    // Track new critical racks that need work order prompts
-    critical.forEach((rack) => {
-      const rackId = rack.id || parseInt(rack.rackId?.replace('Rack ', '') || '0')
-      const rackKey = `rack-${rackId}`
-      if (!pendingWorkOrderRacks.has(rackKey)) {
-        setPendingWorkOrderRacks(prev => new Set([...prev, rackKey]))
-        // The AI assistant will prompt the user for work order description
-        // This is handled in the AI assistant component
-      }
-    })
-  }, [racks, pendingWorkOrderRacks])
-  
-  // Pass critical racks info to AI assistant for prompting
-  const criticalRacksForPrompt = criticalRacks.filter(r => {
-    const rackId = r.id || parseInt(r.rackId?.replace('Rack ', '') || '0')
-    return pendingWorkOrderRacks.has(`rack-${rackId}`)
-  })
+  }, [racks])
 
   const stats = {
     totalRacks: racks.length,
@@ -139,17 +121,7 @@ function DataDash({ theme }) {
       </div>
 
       {/* AI Assistant - Floating (always available) */}
-      <AICommandConsole 
-        theme={theme} 
-        criticalRacks={criticalRacksForPrompt}
-        onWorkOrderCreated={(rackId) => {
-          setPendingWorkOrderRacks(prev => {
-            const newSet = new Set(prev)
-            newSet.delete(`rack-${rackId}`)
-            return newSet
-          })
-        }}
-      />
+      <AICommandConsole theme={theme} />
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import express from 'express'
 import cors from 'cors'
+import si from 'systeminformation'
 
 const app = express()
 const PORT = 3001
@@ -58,6 +59,36 @@ function generateRack(rackNumber) {
     errorRate: Math.random() * 0.1, // 0-0.1% error rate
     fanSpeed: 2000 + Math.random() * 1000, // 2000-3000 RPM
     psuHealth: 90 + Math.random() * 8, // 90-98% PSU health
+    
+    // Power Capacity vs Utilization
+    powerCapacity: 10 + Math.random() * 5, // 10-15 kW max capacity per rack
+    powerUtilization: 0, // Will be calculated as (power / 100) * powerCapacity
+    
+    // Delta T (Temperature Difference) - Inlet vs Exhaust
+    inletTemp: 20 + Math.random() * 5, // 20-25°C inlet (cool air coming in)
+    exhaustTemp: 0, // Will be calculated based on temp and delta T
+    deltaT: 0, // Will be calculated as exhaustTemp - inletTemp
+    
+    // Equipment Utilization / Load Percentage
+    gpuUtilization: 30 + Math.random() * 40, // 30-70% GPU usage
+    rackLoadPercentage: 0, // Will be calculated as composite of CPU, memory, GPU
+    
+    // Cooling Efficiency Index (CFM per kW or airflow to heat removal ratio)
+    airflowCFM: 1000 + Math.random() * 500, // 1000-1500 CFM
+    coolingEfficiencyIndex: 0, // Will be calculated as airflowCFM / (powerCapacity * 0.1)
+    
+    // Sustainability Metrics
+    cue: 0, // Carbon Usage Effectiveness - will be calculated
+    wue: 0, // Water Usage Effectiveness - will be calculated
+    
+    // Health/Risk Score (0-100, higher is better)
+    healthScore: 100,
+    riskScore: 0, // 0-100, higher is worse
+    
+    // Time-to-Failure Prediction
+    hoursToMaintenance: 0, // Hours until next maintenance needed
+    hoursToFailure: null, // Predicted hours until potential failure
+    trendAlerts: [], // Array of trend-based alerts
     uptime,
     status: 'ok',
     acknowledged: false,
@@ -157,22 +188,237 @@ function getRackPredictions(rackId) {
   }
 }
 
-// Realistic rack simulation - gradual changes with occasional issues
-// Update more frequently for real-time feel (every 3 seconds)
-setInterval(() => {
-  const currentCritical = racks.filter(r => r.status === 'critical').length
+// Calculate Health/Risk Score for a rack
+function calculateHealthScore(rack) {
+  let healthScore = 100
+  let riskScore = 0
   
-  racks = racks.map((rack) => {
+  // Temperature factor (optimal: 65-75°C)
+  if (rack.temp > 85) {
+    healthScore -= 30
+    riskScore += 40
+  } else if (rack.temp > 75) {
+    healthScore -= 15
+    riskScore += 20
+  } else if (rack.temp < 55) {
+    healthScore -= 5
+    riskScore += 5
+  }
+  
+  // Power factor (optimal: 50-70%)
+  if (rack.power > 80) {
+    healthScore -= 25
+    riskScore += 35
+  } else if (rack.power > 70) {
+    healthScore -= 10
+    riskScore += 15
+  } else if (rack.power < 30) {
+    healthScore -= 5 // Under-utilized
+    riskScore += 2
+  }
+  
+  // PSU Health factor
+  if (rack.psuHealth < 80) {
+    healthScore -= 20
+    riskScore += 30
+  } else if (rack.psuHealth < 90) {
+    healthScore -= 10
+    riskScore += 15
+  }
+  
+  // Delta T factor (optimal: 10-20°C)
+  if (rack.deltaT > 25) {
+    healthScore -= 15
+    riskScore += 20
+  } else if (rack.deltaT < 5) {
+    healthScore -= 10
+    riskScore += 15
+  }
+  
+  // Crash history factor
+  if (rack.crashCount > 2) {
+    healthScore -= 20
+    riskScore += 25
+  } else if (rack.crashCount > 0) {
+    healthScore -= 10
+    riskScore += 15
+  }
+  
+  // Uptime factor (very old racks are riskier)
+  if (rack.uptime > 25) {
+    healthScore -= 5
+    riskScore += 10
+  }
+  
+  // Error rate factor
+  if (rack.errorRate > 0.3) {
+    healthScore -= 15
+    riskScore += 20
+  } else if (rack.errorRate > 0.1) {
+    healthScore -= 5
+    riskScore += 10
+  }
+  
+  // Ensure scores are within bounds
+  healthScore = Math.max(0, Math.min(100, healthScore))
+  riskScore = Math.max(0, Math.min(100, riskScore))
+  
+  return { healthScore, riskScore }
+}
+
+// Calculate time-to-failure prediction
+function calculateTimeToFailure(rack, predictions) {
+  const alerts = []
+  let hoursToFailure = null
+  
+  // Check temperature trend
+  if (predictions?.temperature && predictions.temperature.trend === 'increasing') {
+    const currentTemp = rack.temp
+    const predictedTemp = predictions.temperature.value
+    
+    if (predictedTemp > 85) {
+      // Estimate hours until critical (assuming linear progression)
+      const tempIncrease = predictedTemp - currentTemp
+      const tempToCritical = 85 - currentTemp
+      if (tempIncrease > 0 && tempToCritical > 0) {
+        const hours = (tempToCritical / tempIncrease) * (5 / 60) // Convert 5 min prediction to hours
+        hoursToFailure = Math.min(hoursToFailure || hours, hours)
+        alerts.push({
+          type: 'temperature',
+          message: `Temperature trending upward. Critical threshold in ~${Math.round(hours * 10) / 10} hours`,
+          severity: 'warning',
+          hours: hours
+        })
+      }
+    }
+  }
+  
+  // Check power trend
+  if (predictions?.power && predictions.power.trend === 'increasing') {
+    const currentPower = rack.power
+    const predictedPower = predictions.power.value
+    
+    if (predictedPower > 80) {
+      const powerIncrease = predictedPower - currentPower
+      const powerToCritical = 80 - currentPower
+      if (powerIncrease > 0 && powerToCritical > 0) {
+        const hours = (powerToCritical / powerIncrease) * (5 / 60)
+        hoursToFailure = Math.min(hoursToFailure || hours, hours)
+        alerts.push({
+          type: 'power',
+          message: `Power draw trending upward. Critical threshold in ~${Math.round(hours * 10) / 10} hours`,
+          severity: 'warning',
+          hours: hours
+        })
+      }
+    }
+  }
+  
+  // Check PSU health degradation
+  if (rack.psuHealth < 85) {
+    const degradationRate = 0.2 // % per hour (simulated)
+    const hoursToCritical = (85 - rack.psuHealth) / degradationRate
+    hoursToFailure = Math.min(hoursToFailure || hoursToCritical, hoursToCritical)
+    alerts.push({
+      type: 'psu',
+      message: `PSU health degrading. Critical threshold in ~${Math.round(hoursToCritical)} hours`,
+      severity: 'warning',
+      hours: hoursToCritical
+    })
+  }
+  
+  // Calculate hours to maintenance based on last maintenance
+  const daysSinceMaintenance = (Date.now() - new Date(rack.lastMaintenance).getTime()) / (1000 * 60 * 60 * 24)
+  const recommendedMaintenanceInterval = 90 // days
+  const hoursToMaintenance = Math.max(0, (recommendedMaintenanceInterval - daysSinceMaintenance) * 24)
+  
+  return { hoursToFailure, hoursToMaintenance, trendAlerts: alerts }
+}
+
+// Cache for ambient temperature (update every 5 minutes)
+let ambientTempCache = { temp: 25, timestamp: 0 } // Default 25°C
+
+// Fetch ambient temperature from Open-Meteo API
+async function fetchAmbientTemperature() {
+  const now = Date.now()
+  // Cache for 5 minutes
+  if (ambientTempCache.timestamp > now - 300000) {
+    return ambientTempCache.temp
+  }
+  
+  try {
+    const response = await fetch(
+      'https://api.open-meteo.com/v1/forecast?latitude=32.77&longitude=-96.79&current=temperature_2m'
+    )
+    const data = await response.json()
+    const ambient = data.current?.temperature_2m || 25 // Fallback to 25°C
+    ambientTempCache = { temp: ambient, timestamp: now }
+    return ambient
+  } catch (error) {
+    console.error('Error fetching ambient temperature:', error)
+    return ambientTempCache.temp // Use cached value on error
+  }
+}
+
+// Realistic rack simulation using REAL system data
+// Update more frequently for real-time feel (every 3 seconds)
+setInterval(async () => {
+  const currentCritical = racks.filter(r => r.status === 'critical' && !r.acknowledged).length
+  
+  // Fetch real system data
+  let systemData = null
+  let ambientTemp = 25
+  
+  try {
+    // Fetch system information
+    const [cpuLoad, cpuTemp, mem, fsSize] = await Promise.all([
+      si.currentLoad().catch(() => ({ currentLoad: 50 })),
+      si.cpuTemperature().catch(() => ({ main: 50 })),
+      si.mem().catch(() => ({ total: 8589934592, active: 4294967296 })),
+      si.fsSize().catch(() => ([{ used: 500, size: 1000 }]))
+    ])
+    
+    systemData = {
+      cpuLoad: cpuLoad.currentLoad || 50,
+      cpuTemp: cpuTemp.main || 50,
+      memTotal: mem.total || 8589934592,
+      memActive: mem.active || 4294967296,
+      diskUsed: fsSize[0]?.used || 500,
+      diskSize: fsSize[0]?.size || 1000
+    }
+    
+    // Fetch ambient temperature
+    ambientTemp = await fetchAmbientTemperature()
+  } catch (error) {
+    console.error('Error fetching system data:', error)
+    // Use fallback values
+    systemData = {
+      cpuLoad: 50,
+      cpuTemp: 50,
+      memTotal: 8589934592,
+      memActive: 4294967296,
+      diskUsed: 500,
+      diskSize: 1000
+    }
+  }
+  
+  racks = racks.map((rack, index) => {
     // If rack has a completed work order, return to OK
     if (rack.workOrderId) {
       const workOrder = workOrders.find(wo => wo.id === rack.workOrderId)
       if (workOrder && workOrder.status === 'completed') {
+        // Reset to normal operating values after work order completion
+        const baseRackTemp = systemData ? 
+          (systemData.cpuTemp + (ambientTemp - 25) * 0.3) : 70
+        const basePower = systemData ? systemData.cpuLoad : 50
+        
         return {
           ...rack,
           status: 'ok',
-          temp: Math.max(55, Math.min(75, rack.temp - 10)), // Cool down after fix
-          power: Math.max(30, Math.min(60, rack.power - 5)),
+          temp: Math.max(55, Math.min(75, baseRackTemp)),
+          power: Math.max(30, Math.min(60, basePower)),
           workOrderId: null,
+          acknowledged: false,
           issueType: null,
           tempTrend: 0,
           powerTrend: 0,
@@ -181,103 +427,92 @@ setInterval(() => {
       }
     }
     
-    // Skip updates if rack is already OK and has no issues
-    if (rack.status === 'ok' && !rack.issueType && currentCritical >= 2) {
-      // Only allow gradual normal fluctuations
-      const tempChange = (Math.random() - 0.5) * 0.3 // Small changes
-      const powerChange = (Math.random() - 0.5) * 0.3
-      
-      let newTemp = Math.max(55, Math.min(75, rack.temp + tempChange))
-      let newPower = Math.max(30, Math.min(65, rack.power + powerChange))
-      
-      // Update other metrics with small variations
-      let newHumidity = Math.max(40, Math.min(60, (rack.humidity || 50) + (Math.random() - 0.5) * 0.3))
-      let newVoltage = Math.max(207, Math.min(209, (rack.voltage || 208) + (Math.random() - 0.5) * 0.05))
-      let newCpuUsage = Math.max(20, Math.min(90, (rack.cpuUsage || 50) + (Math.random() - 0.5) * 1))
-      let newNetworkTraffic = Math.max(0, Math.min(100, (rack.networkTraffic || 40) + (Math.random() - 0.5) * 3))
-      let newDiskIO = Math.max(0, Math.min(80, (rack.diskIO || 30) + (Math.random() - 0.5) * 2))
-      let newMemoryUsage = Math.max(30, Math.min(85, (rack.memoryUsage || 60) + (Math.random() - 0.5) * 0.5))
-      
-      return {
-        ...rack,
-        temp: Math.round(newTemp * 10) / 10,
-        power: Math.round(newPower * 10) / 10,
-        powerUsage: Math.round(newPower * 100) / 10000,
-        humidity: Math.round(newHumidity * 10) / 10,
-        voltage: Math.round(newVoltage * 10) / 10,
-        cpuUsage: Math.round(newCpuUsage * 10) / 10,
-        networkTraffic: Math.round(newNetworkTraffic * 10) / 10,
-        diskIO: Math.round(newDiskIO * 10) / 10,
-        memoryUsage: Math.round(newMemoryUsage * 10) / 10,
-        lastUpdate: Date.now(),
+    // Skip updates if rack is acknowledged (work order created but not completed)
+    if (rack.acknowledged && rack.workOrderId) {
+      const workOrder = workOrders.find(wo => wo.id === rack.workOrderId)
+      if (workOrder && workOrder.status !== 'completed') {
+        // Keep current values but update timestamp
+        return {
+          ...rack,
+          lastUpdate: Date.now()
+        }
       }
     }
     
-    // Realistic issue simulation
-    let newTemp = rack.temp
-    let newPower = rack.power
+    // Calculate REAL rack metrics from system data
+    // Add variation per rack (simulate different rack loads)
+    const rackVariation = 0.8 + (index % 5) * 0.1 // 0.8 to 1.2 multiplier
+    const rackOffset = (index % 3) - 1 // -1, 0, or 1
+    
+    // Calculate rack temperature: CPU temp + ambient influence
+    // Convert to Fahrenheit for threshold checking (as per requirements)
+    const baseRackTempC = systemData.cpuTemp + (ambientTemp - 25) * 0.3
+    const rackTempC = baseRackTempC + rackOffset * 2 + (Math.random() - 0.5) * 1 // Small variation
+    const rackTempF = (rackTempC * 9/5) + 32 // Convert to Fahrenheit
+    
+    // Calculate power usage from CPU load
+    const basePower = systemData.cpuLoad * rackVariation
+    const newPower = Math.max(20, Math.min(95, basePower + rackOffset * 5 + (Math.random() - 0.5) * 2))
+    
+    // Calculate memory usage
+    const memUsagePercent = (systemData.memActive / systemData.memTotal) * 100
+    const newMemoryUsage = Math.max(30, Math.min(90, memUsagePercent * rackVariation + (Math.random() - 0.5) * 2))
+    
+    // Calculate CPU usage
+    const newCpuUsage = Math.max(20, Math.min(95, systemData.cpuLoad * rackVariation + (Math.random() - 0.5) * 2))
+    
+    // Determine status based on REAL thresholds (in Fahrenheit)
+    // OK → rackTemp ≤ 80°F, Warning → 80°F < rackTemp ≤ 90°F, Critical → rackTemp > 90°F
     let newStatus = rack.status
     let newIssueType = rack.issueType
     
-    // Determine if a new issue should occur (only if < 2 critical)
-    if (rack.status === 'ok' && currentCritical < 2 && Math.random() < 0.02) {
-      // Random issue type
-      const issueRoll = Math.random()
-      if (issueRoll < 0.5) {
-        // Cooling issue - temperature starts rising
-        newIssueType = 'cooling'
-        rack.tempTrend = 1
-      } else if (issueRoll < 0.8) {
-        // Overload - power increases
-        newIssueType = 'overload'
-        rack.powerTrend = 1
+    // Only allow status changes if rack is not acknowledged
+    if (!rack.acknowledged) {
+      if (rackTempF > 90) {
+        // Critical threshold
+        if (currentCritical < 2 || rack.status === 'critical') {
+          newStatus = 'critical'
+          if (!rack.issueType) {
+            newIssueType = 'cooling'
+            rack.tempTrend = 1
+          }
+        } else {
+          // Cap at warning if we already have 2 critical
+          newStatus = 'warning'
+        }
+      } else if (rackTempF > 80) {
+        // Warning threshold
+        newStatus = 'warning'
+        if (!rack.issueType && rack.status === 'ok') {
+          newIssueType = 'cooling'
+          rack.tempTrend = 1
+        }
       } else {
-        // Fan failure - both temp and power affected
-        newIssueType = 'fan'
-        rack.tempTrend = 1
-        rack.powerTrend = 0.5
+        // OK status
+        newStatus = 'ok'
+        newIssueType = null
+        rack.tempTrend = 0
+        rack.powerTrend = 0
       }
     }
     
-    // Simulate issue progression with realistic gradual changes
-    if (rack.issueType === 'cooling' || rack.issueType === 'fan') {
-      newTemp = Math.min(90, rack.temp + 0.5 + Math.random() * 0.8) // Gradual temp increase
-    } else if (rack.status === 'ok' && !rack.issueType) {
-      // Normal small fluctuations (realistic sensor noise)
-      newTemp = Math.max(55, Math.min(75, rack.temp + (Math.random() - 0.5) * 0.5))
-    } else if (rack.status === 'ok') {
-      // Small fluctuations even with issue starting
-      newTemp = Math.max(55, Math.min(90, rack.temp + (Math.random() - 0.5) * 0.3))
-    }
+    // Use rackTempC for display (convert back to Celsius for consistency)
+    const newTemp = rackTempC
     
-    if (rack.issueType === 'overload' || rack.issueType === 'fan') {
-      newPower = Math.min(85, rack.power + 0.3 + Math.random() * 0.5) // Gradual power increase
-    } else if (rack.status === 'ok' && !rack.issueType) {
-      // Normal small fluctuations
-      newPower = Math.max(30, Math.min(65, rack.power + (Math.random() - 0.5) * 0.5))
-    } else if (rack.status === 'ok') {
-      // Small fluctuations even with issue starting
-      newPower = Math.max(30, Math.min(85, rack.power + (Math.random() - 0.5) * 0.3))
-    }
-    
-    // Update other metrics with realistic variations
+    // Update other metrics with realistic variations (some based on real data)
     let newHumidity = rack.humidity || (45 + Math.random() * 10)
     newHumidity = Math.max(40, Math.min(60, newHumidity + (Math.random() - 0.5) * 0.5))
     
     let newVoltage = rack.voltage || 208
     newVoltage = Math.max(207, Math.min(209, newVoltage + (Math.random() - 0.5) * 0.1))
     
-    let newCpuUsage = rack.cpuUsage || (40 + Math.random() * 30)
-    newCpuUsage = Math.max(20, Math.min(90, newCpuUsage + (Math.random() - 0.5) * 2))
-    
+    // Network traffic and disk I/O can vary
     let newNetworkTraffic = rack.networkTraffic || (Math.random() * 80)
     newNetworkTraffic = Math.max(0, Math.min(100, newNetworkTraffic + (Math.random() - 0.5) * 5))
     
-    let newDiskIO = rack.diskIO || (Math.random() * 60)
-    newDiskIO = Math.max(0, Math.min(80, newDiskIO + (Math.random() - 0.5) * 3))
-    
-    let newMemoryUsage = rack.memoryUsage || (50 + Math.random() * 30)
-    newMemoryUsage = Math.max(30, Math.min(85, newMemoryUsage + (Math.random() - 0.5) * 1))
+    // Disk I/O based on actual disk usage
+    const diskUsagePercent = systemData ? (systemData.diskUsed / systemData.diskSize) * 100 : 50
+    let newDiskIO = Math.max(0, Math.min(80, diskUsagePercent * 0.8 + (Math.random() - 0.5) * 3))
     
     // Update additional datacenter metrics
     let newPUE = rack.pue || (1.2 + Math.random() * 0.3)
@@ -311,26 +546,124 @@ setInterval(() => {
       newPSUHealth = Math.max(85, Math.min(98, newPSUHealth + (Math.random() - 0.5) * 0.1))
     }
     
-    // Determine status based on thresholds - but limit to max 2 critical
-    if (newTemp > 85 || newPower > 80) {
-      // Only allow critical if we have less than 2 critical racks
-      if (currentCritical < 2 || rack.status === 'critical') {
-        newStatus = 'critical'
-        criticalRackIds.add(rack.id)
-      } else {
-        // Cap at warning if we already have 2 critical
-        newStatus = 'warning'
-        criticalRackIds.delete(rack.id)
-      }
-    } else if (newTemp > 75 || newPower > 70) {
-      newStatus = 'warning'
-      criticalRackIds.delete(rack.id)
+    // Calculate Power Capacity vs Utilization
+    const powerCapacity = rack.powerCapacity || (10 + Math.random() * 5)
+    const powerUtilization = (newPower / 100) * powerCapacity // Actual kW used
+    const powerUtilizationPercent = (powerUtilization / powerCapacity) * 100 // % of capacity
+    
+    // Calculate Delta T (Temperature Difference)
+    const inletTemp = rack.inletTemp || (20 + Math.random() * 5)
+    // Exhaust temp is higher than inlet, delta T typically 10-25°C
+    const deltaT = Math.max(5, Math.min(30, (newTemp - inletTemp) * 0.8 + 10 + Math.random() * 5))
+    const exhaustTemp = inletTemp + deltaT
+    
+    // Calculate Equipment Utilization / Load Percentage
+    const gpuUtilization = rack.gpuUtilization || (30 + Math.random() * 40)
+    // Composite rack load: average of CPU, memory, GPU
+    const rackLoadPercentage = (newCpuUsage + newMemoryUsage + gpuUtilization) / 3
+    
+    // Calculate Cooling Efficiency Index
+    const airflowCFM = rack.airflowCFM || (1000 + Math.random() * 500)
+    const heatRemovalKW = (newTemp - inletTemp) * 0.1 // Simplified heat removal calculation
+    const coolingEfficiencyIndex = heatRemovalKW > 0 ? airflowCFM / (heatRemovalKW * 10) : 0
+    
+    // Calculate Sustainability Metrics
+    // CUE (Carbon Usage Effectiveness) = Total CO2 emissions / IT energy consumption
+    // Simplified: PUE * carbon factor (kg CO2 per kWh)
+    const carbonFactor = 0.5 // kg CO2 per kWh (varies by region)
+    const cue = newPUE * carbonFactor
+    
+    // WUE (Water Usage Effectiveness) = Annual water usage / IT energy consumption
+    // Simplified: cooling water usage factor
+    const waterFactor = 0.001 // L per kWh (simplified)
+    const wue = newPUE * waterFactor
+    
+    // Calculate Health/Risk Score
+    const tempRack = { ...rack, temp: newTemp, power: newPower, psuHealth: newPSUHealth, deltaT, errorRate: newErrorRate, crashCount: rack.crashCount || 0, uptime: rack.uptime }
+    const { healthScore, riskScore } = calculateHealthScore(tempRack)
+    
+    // Get predictions for time-to-failure calculation
+    const predictions = getRackPredictions(rack.id)
+    const { hoursToFailure, hoursToMaintenance, trendAlerts } = calculateTimeToFailure(tempRack, predictions)
+    
+    // Track previous status to detect status changes (before new status is calculated)
+    const previousStatus = rack.status
+    
+    // Update critical rack tracking based on new status
+    if (newStatus === 'critical') {
+      criticalRackIds.add(rack.id)
     } else {
-      newStatus = 'ok'
       criticalRackIds.delete(rack.id)
-      newIssueType = null
-      rack.tempTrend = 0
-      rack.powerTrend = 0
+    }
+    
+    // AUTO-CREATE WORK ORDERS when status changes to critical or warning
+    // Only create if status changed AND rack doesn't already have an open work order AND not acknowledged
+    if ((newStatus === 'critical' || newStatus === 'warning') && 
+        previousStatus !== newStatus && 
+        !rack.workOrderId &&
+        !rack.acknowledged) {
+      
+      // Determine issue description based on metrics (using Fahrenheit for display)
+      let issueDescription = ''
+      let priority = newStatus === 'critical' ? 'high' : 'medium'
+      const rackTempFDisplay = (newTemp * 9/5) + 32 // Convert to Fahrenheit for display
+      
+      if (rackTempFDisplay > 90) {
+        issueDescription = `CRITICAL: High temperature detected (${rackTempFDisplay.toFixed(1)}°F / ${newTemp.toFixed(1)}°C). Immediate cooling intervention required.`
+      } else if (newPower > 80) {
+        issueDescription = `CRITICAL: Power overload detected (${newPower.toFixed(1)}%). Power capacity exceeded.`
+      } else if (rackTempFDisplay > 80) {
+        issueDescription = `WARNING: Elevated temperature (${rackTempFDisplay.toFixed(1)}°F / ${newTemp.toFixed(1)}°C). Monitor and check cooling system.`
+      } else if (newPower > 70) {
+        issueDescription = `WARNING: High power draw (${newPower.toFixed(1)}%). Approaching capacity limits.`
+      } else if (rack.issueType === 'cooling') {
+        issueDescription = `WARNING: Cooling system issue detected. Temperature rising (${rackTempFDisplay.toFixed(1)}°F).`
+      } else if (rack.issueType === 'overload') {
+        issueDescription = `WARNING: Power overload condition. Load management required.`
+      } else if (rack.issueType === 'fan') {
+        issueDescription = `WARNING: Fan failure detected. Cooling efficiency compromised.`
+      } else {
+        issueDescription = `${newStatus.toUpperCase()}: ${rack.rackId} entered ${newStatus} state. Temperature: ${rackTempFDisplay.toFixed(1)}°F. Investigation required.`
+      }
+      
+      // Auto-create work order
+      const ticketId = ticketCounter++
+      const autoTicket = {
+        id: ticketId,
+        target: rack.rackId,
+        issue: `${newStatus.toUpperCase()}: ${rack.issueType || 'System Alert'}`,
+        description: issueDescription,
+        priority: priority,
+        status: 'open',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        autoGenerated: true,
+        statusChange: true,
+        previousStatus: previousStatus,
+        newStatus: newStatus
+      }
+      
+      workOrders.push(autoTicket)
+      rack.workOrderId = ticketId
+      rack.acknowledged = true // Mark as acknowledged when work order is created
+      
+      // Log the auto-creation
+      systemLogs.push({
+        timestamp: new Date().toISOString(),
+        level: newStatus === 'critical' ? 'critical' : 'warning',
+        message: `${rack.rackId} status changed to ${newStatus}. Auto-created work order #${ticketId}`,
+        source: 'system'
+      })
+      
+      alerts.push({
+        id: alerts.length + 1,
+        message: `${rack.rackId} entered ${newStatus.toUpperCase()} state. Work order #${ticketId} auto-created.`,
+        severity: newStatus,
+        source: 'system',
+        data: { rackId: rack.id, ticketId, previousStatus, newStatus },
+        timestamp: new Date().toISOString(),
+        acknowledged: false
+      })
     }
     
     // CRASH SIMULATION - Occasionally racks crash and auto-create work orders
@@ -448,6 +781,24 @@ setInterval(() => {
       errorRate: Math.round(newErrorRate * 1000) / 1000,
       fanSpeed: Math.round(newFanSpeed),
       psuHealth: Math.round(newPSUHealth * 10) / 10,
+      // New metrics
+      powerCapacity: Math.round(powerCapacity * 10) / 10,
+      powerUtilization: Math.round(powerUtilization * 10) / 10,
+      powerUtilizationPercent: Math.round(powerUtilizationPercent * 10) / 10,
+      inletTemp: Math.round(inletTemp * 10) / 10,
+      exhaustTemp: Math.round(exhaustTemp * 10) / 10,
+      deltaT: Math.round(deltaT * 10) / 10,
+      gpuUtilization: Math.round(gpuUtilization * 10) / 10,
+      rackLoadPercentage: Math.round(rackLoadPercentage * 10) / 10,
+      airflowCFM: Math.round(airflowCFM),
+      coolingEfficiencyIndex: Math.round(coolingEfficiencyIndex * 10) / 10,
+      cue: Math.round(cue * 1000) / 1000,
+      wue: Math.round(wue * 1000000) / 1000000,
+      healthScore: Math.round(healthScore),
+      riskScore: Math.round(riskScore),
+      hoursToMaintenance: Math.round(hoursToMaintenance * 10) / 10,
+      hoursToFailure: hoursToFailure ? Math.round(hoursToFailure * 10) / 10 : null,
+      trendAlerts: trendAlerts,
       status: newStatus,
       issueType: newIssueType,
       crashed: crashed || rack.crashed,
@@ -855,7 +1206,9 @@ app.get('/api/crashes', (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`🚀 DataDash API running on http://localhost:${PORT}`)
-  console.log(`📊 Simulating ${racks.length} racks with live telemetry (updates every 3s)`)
+  console.log(`📊 Monitoring ${racks.length} racks with REAL system data (updates every 3s)`)
+  console.log(`🌡️  Using Open-Meteo API for ambient temperature (https://api.open-meteo.com)`)
+  console.log(`💻 Real-time metrics from systeminformation library`)
   console.log(`🔮 Predictive analytics enabled - forecasting future metrics`)
   console.log(`💥 Crash simulation active - auto-creating work orders on failures`)
   console.log(`🤖 AI Agent ready for multi-step workflows`)

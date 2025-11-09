@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Bot, X, Mic, Send, VolumeX } from 'lucide-react'
 import { useAppStore } from '../store/useAppStore'
 
-function AICommandConsole({ theme, criticalRacks = [], onWorkOrderCreated }) {
+function AICommandConsole({ theme }) {
   const { voiceMode } = useAppStore()
   const [isOpen, setIsOpen] = useState(false)
   const [messages, setMessages] = useState([])
@@ -11,7 +11,6 @@ function AICommandConsole({ theme, criticalRacks = [], onWorkOrderCreated }) {
   const [isProcessing, setIsProcessing] = useState(false)
   const [isListening, setIsListening] = useState(false)
   const [isSpeaking, setIsSpeaking] = useState(false)
-  const [awaitingWorkOrderDescription, setAwaitingWorkOrderDescription] = useState(null)
   const messagesEndRef = useRef(null)
   const recognitionRef = useRef(null)
   const synthesisRef = useRef(null)
@@ -24,34 +23,41 @@ function AICommandConsole({ theme, criticalRacks = [], onWorkOrderCreated }) {
     scrollToBottom()
   }, [messages])
 
-  // Prompt user for work order when critical rack detected
+  // Notify user when critical racks are detected (work orders are auto-created)
   useEffect(() => {
-    if (criticalRacks.length > 0 && !awaitingWorkOrderDescription) {
-      const rack = criticalRacks[0]
-      const rackId = rack.id || parseInt(rack.rackId?.replace('Rack ', '') || '0')
-      const rackDisplayName = rack.rackId || `Rack ${rackId}`
-      setAwaitingWorkOrderDescription(rackId)
-      
-      const promptMessage = {
-        id: Date.now(),
-        role: 'assistant',
-        content: `${rackDisplayName} entered critical state. Please describe the issue for work order logging.`,
-        timestamp: new Date().toISOString()
-      }
-      setMessages(prev => [...prev, promptMessage])
-      
-      // Speak prompt only if voice mode is ON
-      if (voiceMode && synthesisRef.current) {
-        const utterance = new SpeechSynthesisUtterance(
-          `${rackDisplayName} entered critical state. Please describe the issue.`
-        )
-        utterance.rate = 0.9
-        utterance.volume = 0.9
-        synthesisRef.current.speak(utterance)
+    const fetchRacks = async () => {
+      try {
+        const response = await fetch('http://localhost:3001/api/racks')
+        const racks = await response.json()
+        const critical = racks.filter(r => r.status === 'critical' && r.workOrderId)
+        
+        if (critical.length > 0 && voiceMode && synthesisRef.current) {
+          const rack = critical[0]
+          const rackDisplayName = rack.rackId || `Rack ${rack.id}`
+          
+          // Only notify if we haven't notified about this work order recently
+          const lastNotification = sessionStorage.getItem(`notified-${rack.workOrderId}`)
+          if (!lastNotification) {
+            const utterance = new SpeechSynthesisUtterance(
+              `${rackDisplayName} entered critical state. Work order automatically created.`
+            )
+            utterance.rate = 0.9
+            utterance.volume = 0.9
+            synthesisRef.current.speak(utterance)
+            sessionStorage.setItem(`notified-${rack.workOrderId}`, Date.now().toString())
+          }
+        }
+      } catch (error) {
+        // Silently fail
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [criticalRacks, awaitingWorkOrderDescription, voiceMode])
+    
+    if (voiceMode) {
+      fetchRacks()
+      const interval = setInterval(fetchRacks, 5000)
+      return () => clearInterval(interval)
+    }
+  }, [voiceMode])
 
   // Initialize speech recognition and synthesis
   useEffect(() => {
@@ -133,57 +139,6 @@ function AICommandConsole({ theme, criticalRacks = [], onWorkOrderCreated }) {
     setMessages(prev => [...prev, userMessage])
     setInput('')
     setIsProcessing(true)
-
-    // If awaiting work order description, create work order
-    if (awaitingWorkOrderDescription) {
-      try {
-        const rackId = awaitingWorkOrderDescription
-        const rackDisplayName = `Rack ${rackId}`
-        const response = await fetch('http://localhost:3001/api/tickets', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            target: rackDisplayName,
-            issue: message,
-            priority: 'high',
-            description: `User-reported issue for ${rackDisplayName}: ${message}`
-          })
-        })
-
-        if (response.ok) {
-          const ticket = await response.json()
-          const aiMessage = {
-            id: Date.now() + 1,
-            role: 'assistant',
-            content: `Work order #${ticket.id} created for ${rackDisplayName}.`,
-            timestamp: new Date().toISOString()
-          }
-          setMessages(prev => [...prev, aiMessage])
-          setAwaitingWorkOrderDescription(null)
-          
-          if (onWorkOrderCreated) {
-            onWorkOrderCreated(rackId)
-          }
-          
-          // Speak confirmation only if voice mode is ON
-          if (voiceMode) {
-            speak(`Work order ${ticket.id} created for ${rackDisplayName}`)
-          }
-        }
-      } catch (error) {
-        console.error('Error creating work order:', error)
-        const errorMessage = {
-          id: Date.now() + 1,
-          role: 'assistant',
-          content: 'Sorry, I encountered an error creating the work order. Please try again.',
-          timestamp: new Date().toISOString()
-        }
-        setMessages(prev => [...prev, errorMessage])
-      } finally {
-        setIsProcessing(false)
-      }
-      return
-    }
 
     // Normal AI command processing
     try {

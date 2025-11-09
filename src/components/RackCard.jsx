@@ -198,6 +198,58 @@ function RackCard({ rack, theme, isHighlighted, onClick }) {
                     </span>
                   </div>
                 )}
+                {rack.healthScore !== undefined && (
+                  <div className={`px-2 py-1 rounded border ${
+                    rack.healthScore >= 80 
+                      ? theme === 'dark' ? 'border-[#0cce6b] bg-[rgba(12,206,107,0.1)]' : 'border-[#0cce6b] bg-[rgba(12,206,107,0.05)]'
+                      : rack.healthScore >= 60
+                      ? theme === 'dark' ? 'border-[#ffc400] bg-[rgba(255,196,0,0.1)]' : 'border-[#ffc400] bg-[rgba(255,196,0,0.05)]'
+                      : theme === 'dark' ? 'border-[#f24822] bg-[rgba(242,72,34,0.1)]' : 'border-[#f24822] bg-[rgba(242,72,34,0.05)]'
+                  }`}>
+                    <span className={
+                      rack.healthScore >= 80 ? 'text-[#0cce6b]' :
+                      rack.healthScore >= 60 ? 'text-[#ffc400]' : 'text-[#f24822]'
+                    }>
+                      Health: {rack.healthScore}/100 | Risk: {rack.riskScore}/100
+                    </span>
+                  </div>
+                )}
+                {rack.deltaT !== undefined && (
+                  <div className={`px-2 py-1 rounded border ${
+                    theme === 'dark' ? 'border-[rgba(255,255,255,0.1)]' : 'border-[rgba(0,0,0,0.1)]'
+                  }`}>
+                    <span className={theme === 'dark' ? 'text-gray-300' : 'text-[#0a0a0a]'}>
+                      ΔT: {rack.deltaT}°C (In: {rack.inletTemp}°C → Ex: {rack.exhaustTemp}°C)
+                    </span>
+                  </div>
+                )}
+                {rack.powerCapacity !== undefined && (
+                  <div className={`px-2 py-1 rounded border ${
+                    theme === 'dark' ? 'border-[rgba(255,255,255,0.1)]' : 'border-[rgba(0,0,0,0.1)]'
+                  }`}>
+                    <span className={theme === 'dark' ? 'text-gray-300' : 'text-[#0a0a0a]'}>
+                      Power: {rack.powerUtilization?.toFixed(1)}kW / {rack.powerCapacity}kW ({rack.powerUtilizationPercent?.toFixed(1)}%)
+                    </span>
+                  </div>
+                )}
+                {rack.hoursToFailure !== null && rack.hoursToFailure < 24 && (
+                  <div className={`px-2 py-1 rounded border ${
+                    theme === 'dark' ? 'border-[#f24822] bg-[rgba(242,72,34,0.1)]' : 'border-[#f24822] bg-[rgba(242,72,34,0.05)]'
+                  }`}>
+                    <span className="text-[#f24822] font-semibold">
+                      ⚠️ Potential failure in ~{Math.round(rack.hoursToFailure * 10) / 10}h
+                    </span>
+                  </div>
+                )}
+                {rack.hoursToMaintenance !== undefined && rack.hoursToMaintenance < 168 && (
+                  <div className={`px-2 py-1 rounded border ${
+                    theme === 'dark' ? 'border-[#ffc400] bg-[rgba(255,196,0,0.1)]' : 'border-[#ffc400] bg-[rgba(255,196,0,0.05)]'
+                  }`}>
+                    <span className="text-[#ffc400]">
+                      🔧 Maintenance due in {Math.round(rack.hoursToMaintenance)}h
+                    </span>
+                  </div>
+                )}
                 <div className={`flex items-center space-x-2 px-2 py-1 rounded border ${
                   theme === 'dark' ? 'border-[rgba(255,255,255,0.1)]' : 'border-[rgba(0,0,0,0.1)]'
                 }`} style={{

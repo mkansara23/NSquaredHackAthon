@@ -4,11 +4,47 @@ import { useRackData } from '../hooks/useRackData'
 function RedHaloBorder({ theme }) {
   const { racks } = useRackData()
   const [hasCritical, setHasCritical] = useState(false)
+  const [workOrders, setWorkOrders] = useState([])
+
+  // Fetch work orders to check their status
+  useEffect(() => {
+    const fetchWorkOrders = async () => {
+      try {
+        const response = await fetch('http://localhost:3001/api/tickets')
+        const data = await response.json()
+        setWorkOrders(data)
+      } catch (error) {
+        console.error('Error fetching work orders:', error)
+      }
+    }
+    
+    fetchWorkOrders()
+    const interval = setInterval(fetchWorkOrders, 2000) // Poll every 2 seconds
+    return () => clearInterval(interval)
+  }, [])
 
   useEffect(() => {
-    const critical = racks.some(r => r.status === 'critical')
-    setHasCritical(critical)
-  }, [racks])
+    // Check if there are critical racks with work orders that are NOT in-progress
+    const criticalRacks = racks.filter(r => r.status === 'critical')
+    
+    if (criticalRacks.length === 0) {
+      setHasCritical(false)
+      return
+    }
+    
+    // Check if any critical rack has a work order that's still open (not in-progress)
+    const hasUnhandledCritical = criticalRacks.some(rack => {
+      if (!rack.workOrderId) return true // No work order created yet
+      
+      const workOrder = workOrders.find(wo => wo.id === rack.workOrderId)
+      if (!workOrder) return true // Work order not found
+      
+      // Halo stays until work order is in-progress or completed
+      return workOrder.status === 'open'
+    })
+    
+    setHasCritical(hasUnhandledCritical)
+  }, [racks, workOrders])
 
   if (!hasCritical) return null
 
